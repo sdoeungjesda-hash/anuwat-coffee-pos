@@ -35,8 +35,8 @@ export default function PinLoginModal({ settings, lang = 'km', onToggleLang, onL
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#3B2113] via-[#512F1C] to-[#2C180D] p-4">
-      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white/95 p-6 shadow-2xl backdrop-blur-md">
+    <div className="pt-safe pb-safe flex min-h-dvh items-center justify-center bg-gradient-to-br from-[#3B2113] via-[#512F1C] to-[#2C180D] p-4">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white p-6 shadow-2xl">
         {onToggleLang && (
           <button
             type="button"

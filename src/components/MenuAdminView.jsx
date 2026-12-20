@@ -204,7 +204,7 @@ export default function MenuAdminView({
 
       {/* Add / Edit Modal */}
       {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleSave}
             className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"

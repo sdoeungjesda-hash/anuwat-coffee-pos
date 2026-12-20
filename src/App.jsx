@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Search, Plus, ShoppingBag } from 'lucide-react';
+import { Search, Plus } from 'lucide-react';
 import {
   CATEGORIES,
   BEST_SELLER_IDS,
@@ -10,6 +10,8 @@ import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
 import { posApi, readCache, getPendingSyncQueue } from './services/api';
 import { useT } from './utils/i18n';
 import Navbar from './components/Navbar';
+import MobileDock from './components/MobileDock';
+import ProfileDrawer from './components/ProfileDrawer';
 import PinLoginModal from './components/PinLoginModal';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
 import CartPanel from './components/CartPanel';
@@ -63,6 +65,7 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [customizingItem, setCustomizingItem] = useState(null);
   const [activeReceipt, setActiveReceipt] = useState(null);
 
@@ -337,6 +340,9 @@ export default function App() {
     await posApi.saveSettings(nextSettings);
   };
 
+  const cartCount = useMemo(() => cart.reduce((s, c) => s + c.qty, 0), [cart]);
+  const cartTotal = useMemo(() => cart.reduce((s, c) => s + c.unitPrice * c.qty, 0), [cart]);
+
   if (!currentStaff) {
     return (
       <PinLoginModal
@@ -349,7 +355,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF6F1]">
+    <div className="flex min-h-dvh flex-col bg-[#FAF6F1]">
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -357,13 +363,13 @@ export default function App() {
         pendingBaristaCount={pendingBaristaCount}
         lowStockCount={lowStockCount}
         currentStaff={currentStaff}
-        onLogout={handleLogout}
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
         isUpdating={isUpdating}
         onAppUpdate={handleAppUpdate}
         lang={lang}
         onToggleLang={handleToggleLang}
+        onOpenProfile={() => setProfileOpen(true)}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
         hideViewToggle={isIframePhonePreview}
@@ -384,95 +390,180 @@ export default function App() {
         </div>
       ) : (
         <>
-          {activeTab === 'pos' && (
-            <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 pb-24 sm:p-4 lg:grid-cols-[1fr_380px] lg:pb-4 xl:grid-cols-[1fr_410px]">
-              {/* Left: Search, Categories, Menu Grid */}
-              <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
-                <div className="space-y-3 rounded-2xl border border-[#E8DCD0] bg-white p-3 shadow-xs sm:p-3.5">
-                  <div className="relative">
-                    <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={t.searchPlaceholder}
-                      className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-4 text-sm focus:border-[#C87D44] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                    {CATEGORIES.map((cat) => {
-                      const active = selectedCategory === cat.id;
-                      return (
-                        <button
-                          key={cat.id}
-                          onClick={() => setSelectedCategory(cat.id)}
-                          className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                            active
-                              ? 'bg-[#3B2113] text-white shadow-xs'
-                              : 'bg-[#FAF6F1] text-[#5C4638] hover:bg-[#EFE6DC]'
-                          }`}
-                        >
-                          {cat.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Drinks Grid with Transparent PNGs */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-                  {filteredMenu.map((item) => (
-                    <div
-                      key={item.id}
-                      onClick={() => item.available && setCustomizingItem(item)}
-                      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-xs transition ${
-                        item.available
-                          ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#C87D44] hover:shadow-md'
-                          : 'cursor-not-allowed opacity-55'
-                      }`}
-                    >
-                      <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FAF5EE] to-[#F2E7DA] p-2">
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          loading="lazy"
-                          className="h-full w-full object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
-                        />
-                        {item.available ? (
-                          <button
-                            type="button"
-                            onClick={(e) => handleQuickAdd(e, item)}
-                            title="បន្ថែមរហ័ស (100% ផ្អែម)"
-                            className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#C87D44] text-white shadow-md transition hover:bg-[#A45D28] cursor-pointer"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        ) : (
-                          <span className="absolute inset-x-2 top-2 rounded-full bg-red-600/90 py-0.5 text-center text-[10px] font-bold text-white">
-                            {t.outOfStock}
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="line-clamp-2 flex-1 text-xs font-bold leading-snug text-[#2C1A12] sm:text-sm">
-                        {item.name}
-                      </h3>
-                      <div className="mt-1.5 flex items-baseline justify-between">
-                        <span className="text-sm font-extrabold text-[#A45D28]">
-                          {formatRiel(item.price)}
-                        </span>
-                        <span className="text-[11px] font-medium text-[#8C7563]">
-                          {formatUsd(item.price, settings.exchangeRate)}
-                        </span>
-                      </div>
+          <div className="flex-1 pb-32 lg:pb-0">
+            {activeTab === 'pos' && (
+              <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_410px]">
+                {/* Left: Search, Categories, Menu Grid */}
+                <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+                  <div className="space-y-2.5 rounded-2xl border border-[#E8DCD0] bg-white p-3 shadow-xs sm:p-3.5">
+                    <div className="relative">
+                      <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={t.searchPlaceholder}
+                        className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-4 text-sm focus:border-[#C87D44] focus:bg-white focus:outline-none"
+                      />
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Right: Desktop Sticky Cart Panel */}
-              <div className="hidden lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-88px)]">
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+                      {CATEGORIES.map((cat) => {
+                        const active = selectedCategory === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setSelectedCategory(cat.id)}
+                            className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                              active
+                                ? 'bg-[#3B2113] text-white shadow-xs'
+                                : 'bg-[#FAF6F1] text-[#5C4638] hover:bg-[#EFE6DC]'
+                            }`}
+                          >
+                            {cat.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Drinks Grid with Retina-Crisp Transparent PNGs */}
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-5">
+                    {filteredMenu.map((item) => (
+                      <div
+                        key={item.id}
+                        onClick={() => item.available && setCustomizingItem(item)}
+                        className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-2xs transition ${
+                          item.available
+                            ? 'cursor-pointer hover:border-[#C87D44] hover:shadow-md active:scale-[0.99]'
+                            : 'cursor-not-allowed opacity-55'
+                        }`}
+                      >
+                        <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FAF5EE] to-[#F2E7DA] p-2">
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-contain"
+                          />
+                          {item.available ? (
+                            <button
+                              type="button"
+                              onClick={(e) => handleQuickAdd(e, item)}
+                              title="បន្ថែមរហ័ស (100% ផ្អែម)"
+                              className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#C87D44] text-white shadow-md transition hover:bg-[#A45D28] active:scale-95 cursor-pointer"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <span className="absolute inset-x-2 top-2 rounded-full bg-red-600 py-0.5 text-center text-[10px] font-bold text-white">
+                              {t.outOfStock}
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="line-clamp-2 flex-1 text-xs font-bold leading-snug text-[#2C1A12] sm:text-sm">
+                          {item.name}
+                        </h3>
+                        <div className="mt-1.5 flex items-baseline justify-between">
+                          <span className="text-sm font-extrabold text-[#A45D28]">
+                            {formatRiel(item.price)}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#8C7563]">
+                            {formatUsd(item.price, settings.exchangeRate)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right: Desktop Sticky Cart Panel */}
+                <div className="hidden lg:sticky lg:top-[70px] lg:block lg:h-[calc(100dvh-86px)]">
+                  <CartPanel
+                    cart={cart}
+                    heldOrders={heldOrders}
+                    exchangeRate={settings.exchangeRate}
+                    loyaltyMap={loyaltyMap}
+                    loyaltyTarget={settings.loyaltyTargetCups || 10}
+                    lang={lang}
+                    onUpdateQty={handleUpdateQty}
+                    onRemoveItem={handleRemoveItem}
+                    onClearCart={() => setCart([])}
+                    onHoldOrder={handleHoldOrder}
+                    onResumeOrder={handleResumeOrder}
+                    onDeleteHeldOrder={handleDeleteHeldOrder}
+                    onCheckout={handleCheckout}
+                  />
+                </div>
+              </main>
+            )}
+
+            {activeTab === 'barista' && (
+              <BaristaView orders={orders} lang={lang} onUpdateStatus={handleUpdateOrderStatus} />
+            )}
+
+            {activeTab === 'shift' && (
+              <ShiftStockView
+                shifts={shifts}
+                orders={orders}
+                ingredients={ingredients}
+                settings={settings}
+                currentStaff={currentStaff}
+                onOpenShift={handleOpenShift}
+                onCloseShift={handleCloseShift}
+                onUpdateIngredient={handleUpdateIngredient}
+              />
+            )}
+
+            {activeTab === 'reports' && (
+              <ReportsView
+                orders={orders}
+                settings={settings}
+                onViewReceipt={(order) => setActiveReceipt(order)}
+                onDeleteOrder={handleDeleteOrder}
+              />
+            )}
+
+            {activeTab === 'admin' && (
+              <MenuAdminView
+                menuItems={menuItems}
+                onAddItem={handleAddMenuItem}
+                onUpdateItem={handleUpdateMenuItem}
+                onDeleteItem={handleDeleteMenuItem}
+                onResetMenu={handleResetMenu}
+              />
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsView
+                settings={settings}
+                onSaveSettings={handleSaveSettings}
+                onReloadData={loadBootstrap}
+              />
+            )}
+          </div>
+
+          {/* Mobile & Portrait Tablet Bottom Dock */}
+          <MobileDock
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            currentStaff={currentStaff}
+            cartCount={cartCount}
+            cartTotal={cartTotal}
+            pendingBaristaCount={pendingBaristaCount}
+            lowStockCount={lowStockCount}
+            onOpenCart={() => setMobileCartOpen(true)}
+            onOpenProfile={() => setProfileOpen(true)}
+            lang={lang}
+          />
+
+          {/* Mobile Cart Drawer */}
+          {mobileCartOpen && (
+            <div className="fixed inset-0 z-50 flex items-end bg-black/50 lg:hidden">
+              <div className="h-[88dvh] w-full overflow-hidden rounded-t-2xl bg-white shadow-2xl">
                 <CartPanel
                   cart={cart}
                   heldOrders={heldOrders}
@@ -487,111 +578,34 @@ export default function App() {
                   onResumeOrder={handleResumeOrder}
                   onDeleteHeldOrder={handleDeleteHeldOrder}
                   onCheckout={handleCheckout}
+                  onCloseMobile={() => setMobileCartOpen(false)}
                 />
               </div>
-
-              {/* Mobile Sticky Bottom Cart Bar */}
-              <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#E5D8C9] bg-white/95 px-3 pt-3 backdrop-blur-sm lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileCartOpen(true)}
-                  className="flex w-full items-center justify-between rounded-xl bg-[#3B2113] px-4 py-3 text-white shadow-lg active:scale-[0.99] cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[#C87D44]">
-                      <ShoppingBag className="h-4 w-4" />
-                      {cart.length > 0 && (
-                        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-extrabold text-[#3B2113]">
-                          {cart.reduce((s, c) => s + c.qty, 0)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-left">
-                      <div className="text-xs font-bold">
-                        {cart.length === 0
-                          ? t.emptyCartShort
-                          : `${cart.reduce((s, c) => s + c.qty, 0)} ${t.cupsInCart}`}
-                      </div>
-                      <div className="text-[11px] text-[#EBD9C8]">
-                        {formatRiel(cart.reduce((s, c) => s + c.unitPrice * c.qty, 0))}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="rounded-lg bg-[#C87D44] px-3 py-1.5 text-xs font-bold">
-                    {t.viewCartPay}
-                  </span>
-                </button>
-              </div>
-
-              {/* Mobile Cart Drawer */}
-              {mobileCartOpen && (
-                <div className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs lg:hidden">
-                  <div className="h-[88dvh] w-full overflow-hidden rounded-t-2xl bg-white shadow-2xl">
-                    <CartPanel
-                      cart={cart}
-                      heldOrders={heldOrders}
-                      exchangeRate={settings.exchangeRate}
-                      loyaltyMap={loyaltyMap}
-                      loyaltyTarget={settings.loyaltyTargetCups || 10}
-                      lang={lang}
-                      onUpdateQty={handleUpdateQty}
-                      onRemoveItem={handleRemoveItem}
-                      onClearCart={() => setCart([])}
-                      onHoldOrder={handleHoldOrder}
-                      onResumeOrder={handleResumeOrder}
-                      onDeleteHeldOrder={handleDeleteHeldOrder}
-                      onCheckout={handleCheckout}
-                      onCloseMobile={() => setMobileCartOpen(false)}
-                    />
-                  </div>
-                </div>
-              )}
-            </main>
+            </div>
           )}
 
-          {activeTab === 'barista' && (
-            <BaristaView orders={orders} lang={lang} onUpdateStatus={handleUpdateOrderStatus} />
-          )}
-
-          {activeTab === 'shift' && (
-            <ShiftStockView
-              shifts={shifts}
-              orders={orders}
-              ingredients={ingredients}
-              settings={settings}
-              currentStaff={currentStaff}
-              onOpenShift={handleOpenShift}
-              onCloseShift={handleCloseShift}
-              onUpdateIngredient={handleUpdateIngredient}
-            />
-          )}
-
-          {activeTab === 'reports' && (
-            <ReportsView
-              orders={orders}
-              settings={settings}
-              onViewReceipt={(order) => setActiveReceipt(order)}
-              onDeleteOrder={handleDeleteOrder}
-            />
-          )}
-
-          {activeTab === 'admin' && (
-            <MenuAdminView
-              menuItems={menuItems}
-              onAddItem={handleAddMenuItem}
-              onUpdateItem={handleUpdateMenuItem}
-              onDeleteItem={handleDeleteMenuItem}
-              onResetMenu={handleResetMenu}
-            />
-          )}
-
-          {activeTab === 'settings' && (
-            <SettingsView
-              settings={settings}
-              onSaveSettings={handleSaveSettings}
-              onReloadData={loadBootstrap}
-            />
-          )}
+          {/* Profile & System Menu Drawer (all devices) */}
+          <ProfileDrawer
+            open={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            settings={settings}
+            currentStaff={currentStaff}
+            activeShift={activeShift}
+            pendingBaristaCount={pendingBaristaCount}
+            lowStockCount={lowStockCount}
+            isOnline={isOnline}
+            pendingSyncCount={pendingSyncCount}
+            isUpdating={isUpdating}
+            onAppUpdate={handleAppUpdate}
+            lang={lang}
+            setLang={setLang}
+            phonePreview={phonePreview}
+            setPhonePreview={setPhonePreview}
+            hideViewToggle={isIframePhonePreview}
+            onLogout={handleLogout}
+          />
 
           {customizingItem && (
             <DrinkCustomizeModal

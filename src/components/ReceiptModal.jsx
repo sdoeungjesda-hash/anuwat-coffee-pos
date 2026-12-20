@@ -17,7 +17,7 @@ export default function ReceiptModal({ order, settings, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
       <div className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
         {/* Modal Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE6DC] bg-[#FAF6F1] px-4 py-3">
