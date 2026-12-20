@@ -3,7 +3,7 @@
 @layer base {
   html,
   body {
-    font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Battambang', 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #FAF6F1;
     color: #2C1A12;
     touch-action: manipulation;
@@ -84,4 +84,17 @@
     border: none !important;
     background: #ffffff !important;
   }
+}
+
+/* Page behind an open modal/drawer must not move */
+body.scroll-locked {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.fixed.inset-0,
+[class*="overflow-y-auto"] {
+  overscroll-behavior: contain;
 }
