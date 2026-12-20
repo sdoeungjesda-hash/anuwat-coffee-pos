@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Search, Plus, Sparkles, RefreshCw, X, ChevronLeft } from 'lucide-react';
 import {
   CATEGORIES,
@@ -74,6 +74,8 @@ export default function App() {
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef(null);
   const [cart, setCart] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
@@ -361,21 +363,44 @@ export default function App() {
     await posApi.deleteOrder(orderId);
   };
 
-  const handleAddExpense = async (expenseData) => {
-    const newExpense = {
-      id: `exp-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
-      staffName: currentStaff?.name || 'Owner',
-      createdAt: new Date().toISOString(),
-      ...expenseData,
-    };
+  const handleToggleSearch = () => {
+    if (searchOpen || searchQuery) {
+      setSearchQuery('');
+      setSearchOpen(false);
+    } else {
+      setSearchOpen(true);
+      setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  };
+
+  const handleAddExpense = async (expenseOrList) => {
+    const rawList = Array.isArray(expenseOrList) ? expenseOrList : [expenseOrList];
+    if (rawList.length === 0) return;
+
+    const now = Date.now();
+    const dateStr = new Date(now).toISOString().slice(0, 10);
+    const createdAt = new Date(now).toISOString();
+    const staffName = currentStaff?.name || 'Owner';
+
+    const createdItems = rawList.map((item, idx) => ({
+      id: `exp-${now}-${idx}`,
+      date: dateStr,
+      staffName,
+      createdAt,
+      ...item,
+    }));
+
     setExpenses((prev) => {
-      const next = [newExpense, ...prev];
+      const next = [...createdItems, ...prev];
       writeCache({ expenses: next });
       return next;
     });
-    sendTelegramExpenseNotification(newExpense, settings);
-    await posApi.addExpense(newExpense);
+
+    sendTelegramExpenseNotification(createdItems, settings);
+
+    for (const ex of createdItems) {
+      await posApi.addExpense(ex);
+    }
     setPendingSyncCount(getPendingSyncQueue().length);
   };
 
@@ -454,30 +479,12 @@ export default function App() {
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
         lang={lang}
+        searchOpen={searchOpen}
+        hasSearchQuery={Boolean(searchQuery)}
+        onToggleSearch={handleToggleSearch}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
       />
-
-      {/* One-Tap Update Banner (only appears automatically when a new build is live) */}
-      {hasNewVersion && (
-        <div className="bg-[#C87D44] px-3 py-2 text-white shadow-sm">
-          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-bold">
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>{t.updateAvailable}</span>
-            </span>
-            <button
-              type="button"
-              onClick={handleAppUpdate}
-              disabled={isUpdating}
-              className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1 text-xs font-extrabold text-[#3B2113] shadow-xs cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
-              <span>{t.updateNow}</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {phonePreview && !isIframePhonePreview ? (
         <div className="flex flex-1 flex-col items-center justify-center bg-[#EFE6DC] p-4">
@@ -497,34 +504,39 @@ export default function App() {
           <div className="flex-1 pb-32 lg:pb-0">
             {activeTab === 'pos' && (
               <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_410px]">
-                {/* Left: Search, Sticky Categories, Menu Grid */}
+                {/* Left: Sticky Categories (+ Toggleable Single-Frame Search), Menu Grid */}
                 <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3">
-                  {/* Broad Bilingual Search Bar with Clear X */}
-                  <div className="rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-xs sm:p-3">
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder={t.searchPlaceholder}
-                        className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-10 text-sm leading-normal focus:border-[#C87D44] focus:bg-white focus:outline-none"
-                      />
-                      {searchQuery && (
+                  {/* Sticky Category Bar (+ Single-Frame Search when toggled from top Navbar) */}
+                  <div className="sticky-cat-bar sticky z-20 -mx-3 space-y-2 border-b border-[#E5D8C9] bg-[#FAF6F1]/95 px-3 py-2 backdrop-blur-xs sm:mx-0 sm:rounded-2xl sm:border sm:border-[#E8DCD0] sm:bg-white/95 sm:px-3 sm:py-2.5 sm:shadow-xs">
+                    {(searchOpen || Boolean(searchQuery)) && (
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder={t.searchPlaceholder}
+                          className="w-full rounded-xl border border-[#DFD2C3] bg-white py-2.5 pl-10 pr-10 text-sm leading-normal shadow-2xs focus:border-[#C87D44] focus:outline-none"
+                        />
                         <button
                           type="button"
-                          onClick={() => setSearchQuery('')}
+                          onClick={() => {
+                            if (searchQuery) {
+                              setSearchQuery('');
+                              searchInputRef.current?.focus();
+                            } else {
+                              setSearchOpen(false);
+                            }
+                          }}
                           aria-label={t.clearSearch}
-                          className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#E8DCD0] text-[#4A2E1E] transition hover:bg-[#DAC9B8] active:scale-95 cursor-pointer"
+                          className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#EFE6DC] text-[#4A2E1E] transition hover:bg-[#E2D4C5] active:scale-95 cursor-pointer"
                         >
                           <X className="h-4 w-4" />
                         </button>
-                      )}
-                    </div>
-                  </div>
+                      </div>
+                    )}
 
-                  {/* Sticky Category Filter Bar — floats flush under Navbar when scrolling drinks */}
-                  <div className="sticky-cat-bar sticky z-20 -mx-3 border-b border-[#E5D8C9] bg-[#FAF6F1]/95 px-3 py-2 backdrop-blur-xs sm:mx-0 sm:rounded-2xl sm:border sm:border-[#E8DCD0] sm:bg-white/95 sm:px-3 sm:py-2.5 sm:shadow-xs">
                     <div className="no-scrollbar flex gap-2 overflow-x-auto">
                       {CATEGORIES.map((cat) => {
                         const active = selectedCategory === cat.id;
@@ -729,7 +741,26 @@ export default function App() {
             )}
           </div>
 
-          {/* Mobile & Portrait Tablet Bottom Dock */}
+          {/* Desktop Bottom-Right One-Tap Update Banner */}
+          {hasNewVersion && (
+            <div className="fixed bottom-4 right-4 z-40 hidden items-center gap-3 rounded-2xl bg-[#C87D44] px-4 py-2.5 text-white shadow-xl ring-1 ring-white/25 lg:flex">
+              <span className="flex items-center gap-1.5 text-xs font-bold">
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>{t.updateAvailable}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleAppUpdate}
+                disabled={isUpdating}
+                className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#3B2113] shadow-xs cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
+                <span>{t.updateNow}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Mobile & Portrait Tablet Bottom Dock (includes Bottom Update Banner) */}
           <MobileDock
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -738,6 +769,9 @@ export default function App() {
             cartTotal={cartTotal}
             lowStockCount={lowStockCount}
             onOpenCart={() => setMobileCartOpen(true)}
+            hasNewVersion={hasNewVersion}
+            isUpdating={isUpdating}
+            onAppUpdate={handleAppUpdate}
             lang={lang}
           />
 

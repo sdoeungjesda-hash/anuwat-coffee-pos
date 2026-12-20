@@ -1,5 +1,5 @@
 // Aknuwat Coffee POS service worker: offline app shell.
-const CACHE = 'aknuwat-shell-2026-12-20T11:39:04.359Z';
+const CACHE = 'aknuwat-shell-2026-12-20T11:53:15.870Z';
 const SHELL = ['/', '/manifest.json', '/images/icon-192.png', '/images/logo.png'];
 
 self.addEventListener('install', (e) => {

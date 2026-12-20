@@ -7,6 +7,8 @@ import {
   LayoutGrid,
   ChefHat,
   ChevronRight,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { useT } from '../utils/i18n';
 import { formatRiel } from '../utils/format';
@@ -19,6 +21,9 @@ export default function MobileDock({
   cartTotal = 0,
   lowStockCount = 0,
   onOpenCart,
+  hasNewVersion = false,
+  isUpdating = false,
+  onAppUpdate,
   lang = 'km',
 }) {
   const t = useT(lang);
@@ -35,6 +40,27 @@ export default function MobileDock({
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+      {/* Bottom One-Tap Update Banner (thumb-reachable right above Dock) */}
+      {hasNewVersion && onAppUpdate && (
+        <div className="px-3 pb-2">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#C87D44] px-3.5 py-2 text-white shadow-lg ring-1 ring-white/20">
+            <span className="flex items-center gap-1.5 text-xs font-bold">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>{t.updateAvailable}</span>
+            </span>
+            <button
+              type="button"
+              onClick={onAppUpdate}
+              disabled={isUpdating}
+              className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#3B2113] shadow-xs active:scale-95 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
+              <span>{t.updateNow}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Floating Cart Summary Strip (only on POS tab when cart has items) */}
       {canSell && activeTab === 'pos' && cartCount > 0 && (
         <div className="px-3 pb-2">

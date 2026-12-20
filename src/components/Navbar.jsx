@@ -10,6 +10,7 @@ import {
   Wifi,
   WifiOff,
   Menu,
+  Search,
 } from 'lucide-react';
 import { useT } from '../utils/i18n';
 
@@ -23,6 +24,9 @@ export default function Navbar({
   isOnline = true,
   pendingSyncCount = 0,
   lang = 'km',
+  searchOpen = false,
+  hasSearchQuery = false,
+  onToggleSearch,
   phonePreview,
   setPhonePreview,
 }) {
@@ -115,8 +119,23 @@ export default function Navbar({
           })}
         </nav>
 
-        {/* Right: Clean Connection Pill (Mobile has NO duplicate menu/lang/update icons!) */}
+        {/* Right: Search Toggle (on POS) + Clean Connection Pill */}
         <div className="flex shrink-0 items-center gap-2">
+          {activeTab === 'pos' && onToggleSearch && (
+            <button
+              type="button"
+              onClick={onToggleSearch}
+              aria-label="ស្វែងរកភេសជ្ជៈ"
+              className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+                searchOpen || hasSearchQuery
+                  ? 'bg-[#C87D44] text-white shadow-xs'
+                  : 'bg-white/12 text-[#F7E5CE] hover:bg-white/20'
+              }`}
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          )}
+
           <span
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
               !isOnline

@@ -82,22 +82,53 @@ export async function sendTelegramOrderNotification(order, settings) {
   return sendTelegramMessage(token, chatId, lines);
 }
 
-export async function sendTelegramExpenseNotification(expense, settings) {
+export async function sendTelegramExpenseNotification(expenseOrList, settings) {
   const token = settings?.telegramBotToken;
   const chatId = settings?.telegramChatId;
   if (!token || !chatId) return { ok: false, skipped: true };
 
-  const payText = expense.paymentMethod === 'khqr' ? 'KHQR / ធនាគារ' : 'សាច់ប្រាក់';
+  const list = Array.isArray(expenseOrList) ? expenseOrList : [expenseOrList];
+  if (list.length === 0) return { ok: false, skipped: true };
+
+  const first = list[0];
+  const payText = first.paymentMethod === 'khqr' ? 'KHQR / ធនាគារ' : 'សាច់ប្រាក់';
+
+  if (list.length === 1) {
+    const lines = [
+      `💸 <b>${settings.shopNameKh} — កត់ត្រាចំណាយទិញចូល</b>`,
+      `📂 ប្រភេទ: ${first.category}`,
+      `📝 មុខទំនិញ: <b>${first.title}</b>`,
+      `💰 ទឹកប្រាក់: <b>-${formatRiel(first.amountRiel)}</b> (${formatUsd(
+        first.amountRiel,
+        settings.exchangeRate
+      )})`,
+      `💳 បង់តាម: ${payText}`,
+      first.note ? `🗒 ចំណាំ: <i>${first.note}</i>` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return sendTelegramMessage(token, chatId, lines);
+  }
+
+  const totalRiel = list.reduce((s, ex) => s + (Number(ex.amountRiel) || 0), 0);
+  const itemLines = list
+    .map(
+      (ex, idx) =>
+        `${idx + 1}. <b>${ex.title}</b> (${ex.category}) — -${formatRiel(ex.amountRiel)} (${formatUsd(
+          ex.amountRiel,
+          settings.exchangeRate
+        )})`
+    )
+    .join('\n');
+
   const lines = [
-    `💸 <b>${settings.shopNameKh} — កត់ត្រាចំណាយទិញចូល</b>`,
-    `📂 ប្រភេទ: ${expense.category}`,
-    `📝 មុខទំនិញ: <b>${expense.title}</b>`,
-    `💰 ទឹកប្រាក់: <b>-${formatRiel(expense.amountRiel)}</b> (${formatUsd(
-      expense.amountRiel,
-      settings.exchangeRate
-    )})`,
+    `💸 <b>${settings.shopNameKh} — កត់ត្រាចំណាយទិញចូល (${list.length} មុខ)</b>`,
+    `──────────────────`,
+    itemLines,
+    `──────────────────`,
+    `💰 <b>សរុបរួម: -${formatRiel(totalRiel)} (${formatUsd(totalRiel, settings.exchangeRate)})</b>`,
     `💳 បង់តាម: ${payText}`,
-    expense.note ? `🗒 ចំណាំ: <i>${expense.note}</i>` : '',
+    first.note ? `🗒 ចំណាំ: <i>${first.note}</i>` : '',
   ]
     .filter(Boolean)
     .join('\n');
