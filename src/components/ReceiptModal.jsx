@@ -88,7 +88,7 @@ export default function ReceiptModal({ order, settings, onClose }) {
                 <div className="flex justify-between">
                   <span className="text-gray-500">ប្រភេទ:</span>
                   <span className="font-semibold">
-                    {ORDER_TYPE_LABEL[order.orderType] || 'ខ្ចប់'}
+                    {ORDER_TYPE_LABEL[order.orderType] || 'នៅហាង'}
                     {order.tableLabel ? ` (${order.tableLabel})` : ''}
                   </span>
                 </div>

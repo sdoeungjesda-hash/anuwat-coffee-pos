@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Search, Plus, Sparkles, RefreshCw } from 'lucide-react';
+import { Search, Plus, Sparkles, RefreshCw, X, ChevronLeft } from 'lucide-react';
 import {
   CATEGORIES,
   BEST_SELLER_IDS,
@@ -7,6 +7,7 @@ import {
   DEFAULT_SETTINGS,
 } from './data/menuData';
 import { applyUsage } from './utils/stock';
+import { matchesDrinkSearch } from './utils/search';
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
 import { posApi, readCache, writeCache, getPendingSyncQueue } from './services/api';
 import { useT } from './utils/i18n';
@@ -17,7 +18,7 @@ import {
 } from './utils/telegram';
 import Navbar from './components/Navbar';
 import MobileDock from './components/MobileDock';
-import ProfileDrawer from './components/ProfileDrawer';
+import MoreView from './components/MoreView';
 import PinLoginModal from './components/PinLoginModal';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
 import CartPanel from './components/CartPanel';
@@ -76,7 +77,6 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [heldOrders, setHeldOrders] = useState([]);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [customizingItem, setCustomizingItem] = useState(null);
   const [activeReceipt, setActiveReceipt] = useState(null);
 
@@ -199,15 +199,21 @@ export default function App() {
   const activeShift = useMemo(() => shifts.find((s) => s.status === 'open'), [shifts]);
 
   const filteredMenu = useMemo(() => {
-    return menuItems.filter((item) => {
+    const hasQuery = searchQuery.trim().length > 0;
+    const inCategory = menuItems.filter((item) => {
       const matchCat =
         selectedCategory === 'all' ||
         (selectedCategory === 'bestseller'
           ? BEST_SELLER_IDS.includes(item.id)
           : item.categoryId === selectedCategory);
-      const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchCat && matchSearch;
+      return matchCat && matchesDrinkSearch(item, searchQuery);
     });
+    // If user typed a search query while on a specific category and got 0 in that category,
+    // automatically broaden across all categories so bilingual search never feels restricted.
+    if (hasQuery && selectedCategory !== 'all' && inCategory.length === 0) {
+      return menuItems.filter((item) => matchesDrinkSearch(item, searchQuery));
+    }
+    return inCategory;
   }, [menuItems, selectedCategory, searchQuery]);
 
   const handleAddToCart = ({ item, qty, size = 'M', serving = 'ទឹកកក', sweetness, ice, toppings, note, unitPrice }) => {
@@ -448,7 +454,6 @@ export default function App() {
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
         lang={lang}
-        onOpenProfile={() => setProfileOpen(true)}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
       />
@@ -477,7 +482,7 @@ export default function App() {
       {phonePreview && !isIframePhonePreview ? (
         <div className="flex flex-1 flex-col items-center justify-center bg-[#EFE6DC] p-4">
           <div className="mb-2 text-xs font-semibold text-[#5C4638]">
-            ទម្រង់មើលលើទូរសព្ទ (390px) — លោកគ្រូអាចចុចតេស្ដផ្ទាល់បាន
+            ទម្រង់មើលលើទូរសព្ទ (390px) — លោកគ្រូអាចចុចតេស្តផ្ទាល់បាន
           </div>
           <div className="relative h-[min(800px,calc(100vh-130px))] w-[390px] overflow-hidden rounded-[36px] border-[10px] border-[#2C1A12] bg-[#FAF6F1] shadow-2xl">
             <iframe
@@ -492,21 +497,35 @@ export default function App() {
           <div className="flex-1 pb-32 lg:pb-0">
             {activeTab === 'pos' && (
               <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_410px]">
-                {/* Left: Search, Categories, Menu Grid */}
-                <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
-                  <div className="space-y-2.5 rounded-2xl border border-[#E8DCD0] bg-white p-3 shadow-xs sm:p-3.5">
+                {/* Left: Search, Sticky Categories, Menu Grid */}
+                <div className="flex min-w-0 flex-col gap-2.5 sm:gap-3">
+                  {/* Broad Bilingual Search Bar with Clear X */}
+                  <div className="rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-xs sm:p-3">
                     <div className="relative">
-                      <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder={t.searchPlaceholder}
-                        className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-4 text-sm focus:border-[#C87D44] focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-10 text-sm leading-normal focus:border-[#C87D44] focus:bg-white focus:outline-none"
                       />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label={t.clearSearch}
+                          className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#E8DCD0] text-[#4A2E1E] transition hover:bg-[#DAC9B8] active:scale-95 cursor-pointer"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
+                  </div>
 
-                    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+                  {/* Sticky Category Filter Bar — floats flush under Navbar when scrolling drinks */}
+                  <div className="sticky-cat-bar sticky z-20 -mx-3 border-b border-[#E5D8C9] bg-[#FAF6F1]/95 px-3 py-2 backdrop-blur-xs sm:mx-0 sm:rounded-2xl sm:border sm:border-[#E8DCD0] sm:bg-white/95 sm:px-3 sm:py-2.5 sm:shadow-xs">
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto">
                       {CATEGORIES.map((cat) => {
                         const active = selectedCategory === cat.id;
                         return (
@@ -517,7 +536,7 @@ export default function App() {
                             className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                               active
                                 ? 'bg-[#3B2113] text-white shadow-xs'
-                                : 'bg-[#FAF6F1] text-[#5C4638] hover:bg-[#EFE6DC]'
+                                : 'bg-white text-[#5C4638] ring-1 ring-[#E6DAD0] hover:bg-[#EFE6DC] sm:bg-[#FAF6F1] sm:ring-0'
                             }`}
                           >
                             {cat.name}
@@ -528,55 +547,73 @@ export default function App() {
                   </div>
 
                   {/* Drinks Grid with Retina-Crisp Transparent PNGs */}
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-5">
-                    {filteredMenu.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => item.available && setCustomizingItem(item)}
-                        className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-2xs transition ${
-                          item.available
-                            ? 'cursor-pointer hover:border-[#C87D44] hover:shadow-md active:scale-[0.99]'
-                            : 'cursor-not-allowed opacity-55'
-                        }`}
+                  {filteredMenu.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E8DCD0] bg-white px-4 py-12 text-center">
+                      <p className="text-sm font-bold text-[#5C4638]">{t.noSearchResults}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedCategory('all');
+                        }}
+                        className="mt-3 rounded-xl bg-[#C87D44] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#B26A34] cursor-pointer"
                       >
-                        <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FAF5EE] to-[#F2E7DA] p-2">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-contain"
-                          />
-                          {item.available ? (
-                            <button
-                              type="button"
-                              onClick={(e) => handleQuickAdd(e, item)}
-                              title="បន្ថែមរហ័ស (100% ផ្អែម)"
-                              className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#C87D44] text-white shadow-md transition hover:bg-[#A45D28] active:scale-95 cursor-pointer"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </button>
-                          ) : (
-                            <span className="absolute inset-x-2 top-2 rounded-full bg-red-600 py-0.5 text-center text-[10px] font-bold text-white">
-                              {t.outOfStock}
-                            </span>
-                          )}
-                        </div>
+                        {t.showAllDrinks}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 xl:grid-cols-5">
+                      {filteredMenu.map((item) => (
+                        <div
+                          key={item.id}
+                          data-drink-card
+                          onClick={() => item.available && setCustomizingItem(item)}
+                          className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-2xs transition ${
+                            item.available
+                              ? 'cursor-pointer hover:border-[#C87D44] hover:shadow-md active:scale-[0.99]'
+                              : 'cursor-not-allowed opacity-55'
+                          }`}
+                        >
+                          <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FAF5EE] to-[#F2E7DA] p-2">
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              draggable={false}
+                              loading="lazy"
+                              decoding="async"
+                              className="pointer-events-none h-full w-full select-none object-contain"
+                            />
+                            {item.available ? (
+                              <button
+                                type="button"
+                                onClick={(e) => handleQuickAdd(e, item)}
+                                title="បន្ថែមរហ័ស (100% ផ្អែម)"
+                                className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#C87D44] text-white shadow-md transition hover:bg-[#A45D28] active:scale-95 cursor-pointer"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </button>
+                            ) : (
+                              <span className="absolute inset-x-2 top-2 rounded-full bg-red-600 py-0.5 text-center text-[10px] font-bold text-white">
+                                {t.outOfStock}
+                              </span>
+                            )}
+                          </div>
 
-                        <h3 className="line-clamp-2 flex-1 text-xs font-bold leading-snug text-[#2C1A12] sm:text-sm">
-                          {item.name}
-                        </h3>
-                        <div className="mt-1.5 flex items-baseline justify-between">
-                          <span className="text-sm font-extrabold text-[#A45D28]">
-                            {formatRiel(item.price)}
-                          </span>
-                          <span className="text-[11px] font-medium text-[#8C7563]">
-                            {formatUsd(item.price, settings.exchangeRate)}
-                          </span>
+                          <h3 className="line-clamp-2 flex-1 text-xs font-bold leading-snug text-[#2C1A12] sm:text-sm">
+                            {item.name}
+                          </h3>
+                          <div className="mt-1.5 flex items-baseline justify-between">
+                            <span className="text-sm font-extrabold text-[#A45D28]">
+                              {formatRiel(item.price)}
+                            </span>
+                            <span className="text-[11px] font-medium text-[#8C7563]">
+                              {formatUsd(item.price, settings.exchangeRate)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Right: Desktop Sticky Cart Panel */}
@@ -598,6 +635,43 @@ export default function App() {
                   />
                 </div>
               </main>
+            )}
+
+            {['shift', 'barista', 'admin', 'settings'].includes(activeTab) &&
+              currentStaff?.role !== 'barista' && (
+                <div className="mx-auto max-w-[1600px] px-3 pt-3 lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('more');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5D8C9] bg-white px-3 py-1.5 text-xs font-bold text-[#5C4638] shadow-2xs active:bg-[#FAF6F1] cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4 text-[#A45D28]" />
+                    <span>{t.backToMore}</span>
+                  </button>
+                </div>
+              )}
+
+            {activeTab === 'more' && (
+              <MoreView
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                settings={settings}
+                currentStaff={currentStaff}
+                activeShift={activeShift}
+                pendingBaristaCount={pendingBaristaCount}
+                lowStockCount={lowStockCount}
+                isUpdating={isUpdating}
+                onAppUpdate={handleAppUpdate}
+                lang={lang}
+                setLang={setLang}
+                phonePreview={phonePreview}
+                setPhonePreview={setPhonePreview}
+                hideViewToggle={isIframePhonePreview}
+                onLogout={handleLogout}
+              />
             )}
 
             {activeTab === 'expenses' && (
@@ -664,7 +738,6 @@ export default function App() {
             cartTotal={cartTotal}
             lowStockCount={lowStockCount}
             onOpenCart={() => setMobileCartOpen(true)}
-            onOpenProfile={() => setProfileOpen(true)}
             lang={lang}
           />
 
@@ -691,29 +764,6 @@ export default function App() {
               </div>
             </div>
           )}
-
-          {/* Profile & System Menu Drawer (all devices) */}
-          <ProfileDrawer
-            open={profileOpen}
-            onClose={() => setProfileOpen(false)}
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            settings={settings}
-            currentStaff={currentStaff}
-            activeShift={activeShift}
-            pendingBaristaCount={pendingBaristaCount}
-            lowStockCount={lowStockCount}
-            isOnline={isOnline}
-            pendingSyncCount={pendingSyncCount}
-            isUpdating={isUpdating}
-            onAppUpdate={handleAppUpdate}
-            lang={lang}
-            setLang={setLang}
-            phonePreview={phonePreview}
-            setPhonePreview={setPhonePreview}
-            hideViewToggle={isIframePhonePreview}
-            onLogout={handleLogout}
-          />
 
           {customizingItem && (
             <DrinkCustomizeModal

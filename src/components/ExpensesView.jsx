@@ -195,7 +195,7 @@ export default function ExpensesView({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="ឧ. ទិញនៅផ្សារដើមគ..."
+              placeholder="ឧ. ទិញនៅផ្សារដើមគរ..."
               className="w-full rounded-xl border border-[#DFD2C3] px-3.5 py-2 text-sm focus:border-[#C87D44] focus:outline-none"
             />
           </div>

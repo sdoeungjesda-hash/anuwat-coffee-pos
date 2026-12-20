@@ -37,7 +37,7 @@ export default function CartPanel({
   onCloseMobile,
 }) {
   const t = useT(lang);
-  const [orderType, setOrderType] = useState('takeaway'); // 'takeaway' | 'dine_in' | 'delivery'
+  const [orderType, setOrderType] = useState('dine_in'); // 'dine_in' | 'takeaway' | 'delivery'
   const [tableLabel, setTableLabel] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [redeemFreeCup, setRedeemFreeCup] = useState(false);
@@ -197,7 +197,7 @@ export default function CartPanel({
             >
               <div>
                 <div className="font-bold text-[#2C1A12]">
-                  {h.tableLabel || 'គ្មានឈ្មោះតុ'} • {h.items.reduce((s, i) => s + i.qty, 0)} កែវ
+                  {h.tableLabel || 'គ្មានលេខតុ / ឈ្មោះភ្ញៀវ'} • {h.items.reduce((s, i) => s + i.qty, 0)} កែវ
                 </div>
                 <div className="text-[10px] text-[#7A6252]">
                   {formatRiel(h.items.reduce((s, i) => s + i.unitPrice * i.qty, 0))}
@@ -230,8 +230,8 @@ export default function CartPanel({
       <div className="space-y-2 border-b border-[#EFE6DC] bg-[#FAF6F1]/50 px-3.5 py-2.5">
         <div className="grid grid-cols-3 gap-1.5">
           {[
-            { id: 'takeaway', label: t.takeaway, icon: ShoppingCart },
             { id: 'dine_in', label: t.dineIn, icon: UtensilsCrossed },
+            { id: 'takeaway', label: t.takeaway, icon: ShoppingCart },
             { id: 'delivery', label: t.delivery, icon: Bike },
           ].map((ot) => {
             const Icon = ot.icon;
@@ -259,7 +259,7 @@ export default function CartPanel({
             value={tableLabel}
             onChange={(e) => setTableLabel(e.target.value)}
             placeholder={orderType === 'dine_in' ? t.tablePlaceholder : t.guestPlaceholder}
-            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
+            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-2 text-xs leading-normal focus:border-[#C87D44] focus:outline-none"
           />
           <input
             type="tel"
@@ -269,7 +269,7 @@ export default function CartPanel({
               setRedeemFreeCup(false);
             }}
             placeholder={t.phonePlaceholder}
-            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
+            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-2 text-xs leading-normal focus:border-[#C87D44] focus:outline-none"
           />
         </div>
 
@@ -287,7 +287,7 @@ export default function CartPanel({
                   redeemFreeCup ? 'bg-emerald-600 text-white' : 'bg-[#C87D44] text-white'
                 }`}
               >
-                {redeemFreeCup ? 'បានប្ដូរ ១ កែវ!' : 'ប្ដូរ ១ កែវហ្វ្រី'}
+                {redeemFreeCup ? 'បានប្ដូរ ១ កែវ!' : 'ប្ដូរ ១ កែវឥតគិតថ្លៃ'}
               </button>
             )}
           </div>

@@ -208,7 +208,7 @@ function doPost(e) {
       o.id,
       o.orderNumber,
       queueNumber,
-      o.orderType || 'takeaway',
+      o.orderType || 'dine_in',
       o.tableLabel || '',
       o.staffName || 'Owner',
       JSON.stringify(o.items),
@@ -395,7 +395,7 @@ function doPost(e) {
 }
 
 /**
- * ដំណើរការម្តង (Run once) ពី Apps Script editor: setupDailySummary
+ * ដំណើរការម្ដង (Run once) ពី Apps Script editor: setupDailySummary
  * បង្កើតសន្លឹក "Daily_Summary" — សរុបប្រចាំថ្ងៃ (១ ខែចុងក្រោយ): ចំនួនវិក្កយបត្រ, ចំណូល, ចំណាយ, ចំណេញសុទ្ធ
  * ប្រើរូបមន្ត ដូច្នេះអាប់ដេតស្វ័យប្រវត្តិរាល់ពេលមានការលក់ថ្មី។
  */

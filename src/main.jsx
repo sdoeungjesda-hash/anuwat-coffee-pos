@@ -26,4 +26,11 @@ document.addEventListener(
   { passive: true }
 );
 
+// Disable native mobile long-press context menu on images, cards, and buttons
+document.addEventListener('contextmenu', (e) => {
+  if (!e.target.closest('input, textarea, [contenteditable="true"]')) {
+    e.preventDefault();
+  }
+});
+
 initScrollLock();

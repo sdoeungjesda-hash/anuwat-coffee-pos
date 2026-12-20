@@ -103,7 +103,7 @@ export default function BaristaView({ orders, lang = 'km', onUpdateStatus }) {
             </span>
             <div>
               <div className="text-xs font-bold text-[#2C1A12]">
-                {ORDER_TYPE_LABEL[order.orderType] || 'ខ្ចប់'}
+                {ORDER_TYPE_LABEL[order.orderType] || 'នៅហាង'}
                 {order.tableLabel ? ` • ${order.tableLabel}` : ''}
               </div>
               <div className="text-[10px] text-[#8C7563]">{formatDateTime(order.createdAt)}</div>
@@ -312,7 +312,7 @@ export default function BaristaView({ orders, lang = 'km', onUpdateStatus }) {
                     #{String(o.queueNumber || 1).padStart(3, '0')}
                   </span>
                   <span className="ml-2 text-xs font-bold text-[#2C1A12]">
-                    {o.tableLabel || ORDER_TYPE_LABEL[o.orderType] || 'ខ្ចប់'}
+                    {o.tableLabel || ORDER_TYPE_LABEL[o.orderType] || 'នៅហាង'}
                   </span>
                 </div>
                 <button

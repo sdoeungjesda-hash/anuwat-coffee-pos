@@ -23,7 +23,6 @@ export default function Navbar({
   isOnline = true,
   pendingSyncCount = 0,
   lang = 'km',
-  onOpenProfile,
   phonePreview,
   setPhonePreview,
 }) {
@@ -53,7 +52,10 @@ export default function Navbar({
   ];
 
   const tabs = allTabs.filter((tab) => !currentStaff || tab.roles.includes(currentStaff.role));
-  const activeTabObj = allTabs.find((tab) => tab.id === activeTab);
+  const activeTabLabel =
+    activeTab === 'more'
+      ? t.profileShort
+      : allTabs.find((tab) => tab.id === activeTab)?.label || t.pos;
 
   return (
     <header className="pt-safe sticky top-0 z-30 bg-[#3B2113] text-white shadow-md">
@@ -70,7 +72,7 @@ export default function Navbar({
               {lang === 'en' ? settings.shopNameEn : settings.shopNameKh}
             </h1>
             <p className="truncate text-[11px] font-medium text-[#D8B899]">
-              <span className="lg:hidden">{activeTabObj?.label || t.pos}</span>
+              <span className="lg:hidden">{activeTabLabel}</span>
               <span className="hidden lg:inline">
                 {currentStaff ? currentStaff.name : settings.shopNameEn}
               </span>
@@ -130,12 +132,19 @@ export default function Navbar({
             </span>
           </span>
 
-          {/* Profile Drawer trigger — Desktop only (Mobile already has it in Bottom Dock) */}
+          {/* More / Account page trigger — Desktop only (Mobile already has it in Bottom Dock) */}
           <button
             type="button"
-            onClick={onOpenProfile}
+            onClick={() => {
+              setActiveTab('more');
+              if (phonePreview && setPhonePreview) setPhonePreview(false);
+            }}
             aria-label={t.profileMenuTitle}
-            className="hidden h-9 items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-bold text-[#F7E5CE] hover:bg-white/25 lg:flex cursor-pointer"
+            className={`hidden h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold lg:flex cursor-pointer ${
+              activeTab === 'more'
+                ? 'bg-[#C87D44] text-white'
+                : 'bg-white/15 text-[#F7E5CE] hover:bg-white/25'
+            }`}
           >
             <Menu className="h-4 w-4" />
           </button>

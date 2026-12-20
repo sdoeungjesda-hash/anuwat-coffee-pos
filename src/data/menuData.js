@@ -102,7 +102,7 @@ export const SIZE_OPTIONS = [
 
 export const SERVING_OPTIONS = [
   { id: 'iced', label: 'ទឹកកក', priceDelta: 0 },
-  { id: 'hot', label: 'ក្តៅ', priceDelta: 0 },
+  { id: 'hot', label: 'ក្ដៅ', priceDelta: 0 },
   { id: 'frappe', label: 'ក្រឡុក', priceDelta: 1000 },
 ];
 

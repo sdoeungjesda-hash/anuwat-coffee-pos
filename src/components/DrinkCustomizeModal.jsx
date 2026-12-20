@@ -45,7 +45,7 @@ export default function DrinkCustomizeModal({ item, exchangeRate, lang = 'km', o
       size: sizeObj.id,
       serving: servingObj.label,
       sweetness: sweetObj?.label || '100%',
-      ice: serving === 'hot' ? 'ក្តៅ (គ្មានទឹកកក)' : iceObj?.label || 'ទឹកកកធម្មតា',
+      ice: serving === 'hot' ? 'ក្ដៅ (គ្មានទឹកកក)' : iceObj?.label || 'ទឹកកកធម្មតា',
       toppings: selectedToppings,
       note: note.trim(),
       unitPrice,

@@ -212,7 +212,7 @@ export default function SettingsView({ settings, onSaveSettings, onReloadData })
           <div className="mb-2 flex items-center gap-2">
             <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
             <h3 className="text-sm font-bold text-[#2C1A12]">
-              ភ្ជាប់ Google Sheets (សម្រាប់សមាជិកតេស្ដលើ Mobile/iPad ពីចម្ងាយ)
+              ភ្ជាប់ Google Sheets (សម្រាប់សមាជិកតេស្តលើ Mobile/iPad ពីចម្ងាយ)
             </h3>
           </div>
           <p className="mb-2 text-xs text-[#5C4638]">

@@ -34,7 +34,7 @@ export async function sendTelegramOrderNotification(order, settings) {
   if (!token || !chatId) return { ok: false, skipped: true };
 
   const qNum = `#${String(order.queueNumber || 1).padStart(3, '0')}`;
-  const typeText = ORDER_TYPE_LABEL[order.orderType] || 'ខ្ចប់';
+  const typeText = ORDER_TYPE_LABEL[order.orderType] || 'នៅហាង';
   const tableText = order.tableLabel ? ` (${order.tableLabel})` : '';
   const payText =
     order.paymentMethod === 'khqr'

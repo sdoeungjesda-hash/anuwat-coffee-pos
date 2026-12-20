@@ -16,6 +16,14 @@ function versionJsonPlugin() {
         path.join(publicDir, 'version.json'),
         JSON.stringify({ version: BUILD_VERSION }, null, 2)
       )
+      const swPath = path.join(publicDir, 'sw.js')
+      if (fs.existsSync(swPath)) {
+        const sw = fs.readFileSync(swPath, 'utf8')
+        fs.writeFileSync(
+          swPath,
+          sw.replace(/const CACHE = 'aknuwat-shell-[^']*';/, `const CACHE = 'aknuwat-shell-${BUILD_VERSION}';`)
+        )
+      }
     },
   }
 }

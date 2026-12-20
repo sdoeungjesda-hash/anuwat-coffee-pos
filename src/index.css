@@ -10,11 +10,29 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     min-height: 100dvh;
     overscroll-behavior-y: none;
     -webkit-text-size-adjust: 100%;
     -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  img,
+  a,
+  button {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  input,
+  select,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
   /* 16px inputs stop iOS Safari auto-zoom on focus */
   @media (max-width: 1024px) {
@@ -34,6 +52,10 @@
 
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.sticky-cat-bar {
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
 }
 
 .pb-dock {

@@ -215,7 +215,7 @@ app.post('/api/orders', (req, res) => {
     o.id,
     o.orderNumber,
     queueNumber,
-    o.orderType || 'takeaway',
+    o.orderType || 'dine_in',
     o.tableLabel || '',
     o.staffName || 'Cashier',
     JSON.stringify(o.items),

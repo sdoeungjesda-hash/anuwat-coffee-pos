@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Search, Pencil, Trash2, RotateCcw, Check, X } from 'lucide-react';
 import { CATEGORIES } from '../data/menuData';
 import { formatRiel } from '../utils/format';
+import { matchesDrinkSearch } from '../utils/search';
 
 export default function MenuAdminView({
   menuItems,
@@ -23,7 +24,7 @@ export default function MenuAdminView({
 
   const filtered = menuItems.filter((item) => {
     const matchCat = catFilter === 'all' || item.categoryId === catFilter;
-    const matchSearch = item.name.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = matchesDrinkSearch(item, search);
     return matchCat && matchSearch;
   });
 
@@ -113,14 +114,24 @@ export default function MenuAdminView({
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="ស្វែងរកឈ្មោះភេសជ្ជៈ..."
-            className="w-full rounded-xl border border-[#E2D6C8] bg-white py-2 pl-9 pr-3 text-sm focus:border-[#C87D44] focus:outline-none"
+            placeholder="ស្វែងរកភេសជ្ជៈ ខ្មែរ / English..."
+            className="w-full rounded-xl border border-[#E2D6C8] bg-white py-2.5 pl-10 pr-10 text-sm leading-normal focus:border-[#C87D44] focus:outline-none"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="សម្អាតការស្វែងរក"
+              className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[#EFE6DC] text-[#5C4638] hover:bg-[#E2D4C5] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
         <select
           value={catFilter}
