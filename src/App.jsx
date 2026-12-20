@@ -9,6 +9,7 @@ import {
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
 import { posApi, readCache, getPendingSyncQueue } from './services/api';
 import { useT } from './utils/i18n';
+import { sendTelegramOrderNotification } from './utils/telegram';
 import Navbar from './components/Navbar';
 import MobileDock from './components/MobileDock';
 import ProfileDrawer from './components/ProfileDrawer';
@@ -76,7 +77,14 @@ export default function App() {
       if (Array.isArray(data.orders)) setOrders(data.orders);
       if (Array.isArray(data.shifts)) setShifts(data.shifts);
       if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
-      if (data.settings) setSettings(data.settings);
+      if (data.settings) {
+        setSettings({
+          ...DEFAULT_SETTINGS,
+          ...data.settings,
+          telegramBotToken: data.settings.telegramBotToken || DEFAULT_SETTINGS.telegramBotToken,
+          telegramChatId: data.settings.telegramChatId || DEFAULT_SETTINGS.telegramChatId,
+        });
+      }
     } catch (err) {
       console.error('Bootstrap fetch error:', err);
     }
@@ -279,6 +287,9 @@ export default function App() {
     setCart([]);
     setMobileCartOpen(false);
     setActiveReceipt(payload);
+
+    // Send live order notification to Telegram group (if configured)
+    sendTelegramOrderNotification(payload, settings);
 
     posApi.createOrder(payload).then((data) => {
       setPendingSyncCount(getPendingSyncQueue().length);

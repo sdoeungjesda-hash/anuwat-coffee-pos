@@ -138,6 +138,6 @@ export const DEFAULT_SETTINGS = {
   khqrAccountName: 'AKNUWAT COFFEE',
   khqrAccountNumber: '000 123 456',
   loyaltyTargetCups: 10,
-  telegramBotToken: '',
-  telegramChatId: '',
+  telegramBotToken: '9239895870:AAFzdeJyXOruzX3eDdY8EZ_gk4lNXyHg91U',
+  telegramChatId: '-5300749598',
 };
