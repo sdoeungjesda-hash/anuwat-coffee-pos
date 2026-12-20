@@ -1,0 +1,24 @@
+{
+  "name": "អនុវត្តន៍ កាហ្វេ — POS",
+  "short_name": "អនុវត្តន៍ កាហ្វេ",
+  "description": "ប្រព័ន្ធគ្រប់គ្រងការលក់ហាងកាហ្វេ អនុវត្តន៍ កាហ្វេ (AKNUWAT COFFEE POS)",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF6F1",
+  "theme_color": "#3B2113",
+  "icons": [
+    {
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

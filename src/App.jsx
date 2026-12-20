@@ -1,0 +1,520 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Search, Plus, ShoppingBag } from 'lucide-react';
+import { CATEGORIES, INITIAL_MENU_ITEMS, DEFAULT_SETTINGS } from './data/menuData';
+import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
+import { posApi } from './services/api';
+import Navbar from './components/Navbar';
+import PinLoginModal from './components/PinLoginModal';
+import DrinkCustomizeModal from './components/DrinkCustomizeModal';
+import CartPanel from './components/CartPanel';
+import ReceiptModal from './components/ReceiptModal';
+import BaristaView from './components/BaristaView';
+import ShiftStockView from './components/ShiftStockView';
+import ReportsView from './components/ReportsView';
+import MenuAdminView from './components/MenuAdminView';
+import SettingsView from './components/SettingsView';
+
+export default function App() {
+  const isIframePhonePreview = useMemo(
+    () => new URLSearchParams(window.location.search).get('preview') === 'phone',
+    []
+  );
+  const [phonePreview, setPhonePreview] = useState(false);
+
+  const [currentStaff, setCurrentStaff] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('anuwat_staff');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [activeTab, setActiveTab] = useState('pos');
+  const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
+  const [orders, setOrders] = useState([]);
+  const [shifts, setShifts] = useState([]);
+  const [ingredients, setIngredients] = useState([]);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cart, setCart] = useState([]);
+  const [heldOrders, setHeldOrders] = useState([]);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [customizingItem, setCustomizingItem] = useState(null);
+  const [activeReceipt, setActiveReceipt] = useState(null);
+
+  const loadBootstrap = useCallback(async () => {
+    try {
+      const data = await posApi.bootstrap(INITIAL_MENU_ITEMS);
+      if (Array.isArray(data.menuItems) && data.menuItems.length > 0) setMenuItems(data.menuItems);
+      if (Array.isArray(data.orders)) setOrders(data.orders);
+      if (Array.isArray(data.shifts)) setShifts(data.shifts);
+      if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
+      if (data.settings) setSettings(data.settings);
+    } catch (err) {
+      console.error('Bootstrap fetch error:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBootstrap();
+  }, [loadBootstrap]);
+
+  // Poll orders every 4s for live Barista KDS & multi-device sync
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const data = await posApi.getOrders();
+        if (Array.isArray(data)) setOrders(data);
+      } catch {
+        // ignore transient network errors
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleLogin = (staff) => {
+    setCurrentStaff(staff);
+    sessionStorage.setItem('anuwat_staff', JSON.stringify(staff));
+    setActiveTab(staff.defaultTab || 'pos');
+  };
+
+  const handleLogout = () => {
+    setCurrentStaff(null);
+    sessionStorage.removeItem('anuwat_staff');
+  };
+
+  const pendingBaristaCount = useMemo(
+    () => orders.filter((o) => o.status === 'pending' || o.status === 'preparing').length,
+    [orders]
+  );
+
+  const lowStockCount = useMemo(
+    () => ingredients.filter((i) => i.stock <= i.minStock).length,
+    [ingredients]
+  );
+
+  const activeShift = useMemo(() => shifts.find((s) => s.status === 'open'), [shifts]);
+
+  const filteredMenu = useMemo(() => {
+    return menuItems.filter((item) => {
+      const matchCat = selectedCategory === 'all' || item.categoryId === selectedCategory;
+      const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchCat && matchSearch;
+    });
+  }, [menuItems, selectedCategory, searchQuery]);
+
+  const handleAddToCart = ({ item, qty, sweetness, ice, toppings, note, unitPrice }) => {
+    const toppingKey = toppings.map((t) => t.id).sort().join(',');
+    const signature = `${item.id}|${sweetness}|${ice}|${toppingKey}|${note}`;
+
+    setCart((prev) => {
+      const existing = prev.find((c) => c.signature === signature);
+      if (existing) {
+        return prev.map((c) =>
+          c.signature === signature ? { ...c, qty: c.qty + qty } : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          signature,
+          item,
+          qty,
+          sweetness,
+          ice,
+          toppings,
+          note,
+          unitPrice,
+        },
+      ];
+    });
+  };
+
+  const handleQuickAdd = (e, item) => {
+    e.stopPropagation();
+    if (!item.available) return;
+    handleAddToCart({
+      item,
+      qty: 1,
+      sweetness: '100% (ធម្មតា)',
+      ice: 'ទឹកកកធម្មតា',
+      toppings: [],
+      note: '',
+      unitPrice: item.price,
+    });
+  };
+
+  const handleUpdateQty = (cartId, delta) => {
+    setCart((prev) =>
+      prev
+        .map((c) => (c.cartId === cartId ? { ...c, qty: c.qty + delta } : c))
+        .filter((c) => c.qty > 0)
+    );
+  };
+
+  const handleRemoveItem = (cartId) => {
+    setCart((prev) => prev.filter((c) => c.cartId !== cartId));
+  };
+
+  const handleHoldOrder = ({ orderType, tableLabel }) => {
+    if (cart.length === 0) return;
+    setHeldOrders((prev) => [
+      { id: `hold-${Date.now()}`, orderType, tableLabel, items: cart },
+      ...prev,
+    ]);
+    setCart([]);
+  };
+
+  const handleResumeOrder = (holdId) => {
+    const found = heldOrders.find((h) => h.id === holdId);
+    if (!found) return;
+    setCart(found.items);
+    setHeldOrders((prev) => prev.filter((h) => h.id !== holdId));
+  };
+
+  const handleDeleteHeldOrder = (holdId) => {
+    setHeldOrders((prev) => prev.filter((h) => h.id !== holdId));
+  };
+
+  const handleCheckout = async (checkoutData) => {
+    const payload = {
+      id: `ord-${Date.now()}`,
+      orderNumber: generateOrderNumber(orders),
+      createdAt: new Date().toISOString(),
+      staffName: currentStaff?.name || 'Cashier',
+      shiftId: activeShift?.id || '',
+      status: 'pending',
+      ...checkoutData,
+    };
+
+    try {
+      const data = await posApi.createOrder(payload);
+      if (data && data.order) {
+        setOrders((prev) => [data.order, ...prev]);
+        if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
+        setCart([]);
+        setMobileCartOpen(false);
+        setActiveReceipt(data.order);
+        return;
+      }
+    } catch (err) {
+      console.error('Checkout error:', err);
+    }
+
+    setOrders((prev) => [payload, ...prev]);
+    setCart([]);
+    setMobileCartOpen(false);
+    setActiveReceipt(payload);
+  };
+
+  const handleUpdateOrderStatus = async (orderId, status) => {
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+    await posApi.updateOrderStatus(orderId, status);
+  };
+
+  const handleDeleteOrder = async (orderId) => {
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    await posApi.deleteOrder(orderId);
+  };
+
+  const handleAddMenuItem = async (newItem) => {
+    const updated = await posApi.addMenuItem(newItem);
+    if (Array.isArray(updated)) setMenuItems(updated);
+  };
+
+  const handleUpdateMenuItem = async (id, patch) => {
+    const updated = await posApi.updateMenuItem(id, patch);
+    if (Array.isArray(updated)) setMenuItems(updated);
+  };
+
+  const handleDeleteMenuItem = async (id) => {
+    const updated = await posApi.deleteMenuItem(id);
+    if (Array.isArray(updated)) setMenuItems(updated);
+  };
+
+  const handleResetMenu = async () => {
+    const updated = await posApi.resetMenu();
+    if (Array.isArray(updated)) setMenuItems(updated);
+  };
+
+  const handleOpenShift = async (staffName, openingCash) => {
+    const updated = await posApi.openShift(staffName, openingCash);
+    if (Array.isArray(updated)) setShifts(updated);
+  };
+
+  const handleCloseShift = async (shiftId, closingCash, note) => {
+    const updated = await posApi.closeShift(shiftId, closingCash, note);
+    if (Array.isArray(updated)) setShifts(updated);
+  };
+
+  const handleUpdateIngredient = async (id, patch) => {
+    const updated = await posApi.updateIngredient(id, patch);
+    if (Array.isArray(updated)) setIngredients(updated);
+  };
+
+  const handleSaveSettings = async (nextSettings) => {
+    setSettings(nextSettings);
+    await posApi.saveSettings(nextSettings);
+  };
+
+  if (!currentStaff) {
+    return <PinLoginModal settings={settings} onLogin={handleLogin} />;
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#FAF6F1]">
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        settings={settings}
+        pendingBaristaCount={pendingBaristaCount}
+        lowStockCount={lowStockCount}
+        currentStaff={currentStaff}
+        onLogout={handleLogout}
+        phonePreview={phonePreview}
+        setPhonePreview={setPhonePreview}
+        hideViewToggle={isIframePhonePreview}
+      />
+
+      {phonePreview && !isIframePhonePreview ? (
+        <div className="flex flex-1 flex-col items-center justify-center bg-[#EFE6DC] p-4">
+          <div className="mb-2 text-xs font-semibold text-[#5C4638]">
+            ទម្រង់មើលលើទូរសព្ទ (390px) — លោកគ្រូអាចចុចតេស្ដផ្ទាល់បាន
+          </div>
+          <div className="relative h-[min(800px,calc(100vh-130px))] w-[390px] overflow-hidden rounded-[36px] border-[10px] border-[#2C1A12] bg-[#FAF6F1] shadow-2xl">
+            <iframe
+              src="/?preview=phone"
+              title="Phone Preview"
+              className="h-full w-full border-0"
+            />
+          </div>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'pos' && (
+            <main className="mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 pb-24 sm:p-4 lg:grid-cols-[1fr_380px] lg:pb-4 xl:grid-cols-[1fr_410px]">
+              {/* Left: Search, Categories, Menu Grid */}
+              <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+                <div className="space-y-3 rounded-2xl border border-[#E8DCD0] bg-white p-3 shadow-xs sm:p-3.5">
+                  <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A8473]" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="ស្វែងរកឈ្មោះភេសជ្ជៈ (ឧ. កាហ្វេ, ម៉ាឆា, ផាសិន...)"
+                      className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-4 text-sm focus:border-[#C87D44] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                    {CATEGORIES.map((cat) => {
+                      const active = selectedCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          onClick={() => setSelectedCategory(cat.id)}
+                          className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                            active
+                              ? 'bg-[#3B2113] text-white shadow-xs'
+                              : 'bg-[#FAF6F1] text-[#5C4638] hover:bg-[#EFE6DC]'
+                          }`}
+                        >
+                          {cat.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Drinks Grid with Transparent PNGs */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                  {filteredMenu.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => item.available && setCustomizingItem(item)}
+                      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-[#E8DCD0] bg-white p-2.5 shadow-xs transition ${
+                        item.available
+                          ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#C87D44] hover:shadow-md'
+                          : 'cursor-not-allowed opacity-55'
+                      }`}
+                    >
+                      <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#FAF5EE] to-[#F2E7DA] p-2">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-full w-full object-contain drop-shadow-sm transition-transform duration-200 group-hover:scale-105"
+                        />
+                        {item.available ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickAdd(e, item)}
+                            title="បន្ថែមរហ័ស (100% ផ្អែម)"
+                            className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#C87D44] text-white shadow-md transition hover:bg-[#A45D28] cursor-pointer"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <span className="absolute inset-x-2 top-2 rounded-full bg-red-600/90 py-0.5 text-center text-[10px] font-bold text-white">
+                            អស់ស្តុក
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="line-clamp-2 flex-1 text-xs font-bold leading-snug text-[#2C1A12] sm:text-sm">
+                        {item.name}
+                      </h3>
+                      <div className="mt-1.5 flex items-baseline justify-between">
+                        <span className="text-sm font-extrabold text-[#A45D28]">
+                          {formatRiel(item.price)}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#8C7563]">
+                          {formatUsd(item.price, settings.exchangeRate)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right: Desktop Sticky Cart Panel */}
+              <div className="hidden lg:sticky lg:top-[72px] lg:block lg:h-[calc(100vh-88px)]">
+                <CartPanel
+                  cart={cart}
+                  heldOrders={heldOrders}
+                  exchangeRate={settings.exchangeRate}
+                  onUpdateQty={handleUpdateQty}
+                  onRemoveItem={handleRemoveItem}
+                  onClearCart={() => setCart([])}
+                  onHoldOrder={handleHoldOrder}
+                  onResumeOrder={handleResumeOrder}
+                  onDeleteHeldOrder={handleDeleteHeldOrder}
+                  onCheckout={handleCheckout}
+                />
+              </div>
+
+              {/* Mobile Sticky Bottom Cart Bar */}
+              <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#E5D8C9] bg-white/95 px-3 pt-3 backdrop-blur-sm lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileCartOpen(true)}
+                  className="flex w-full items-center justify-between rounded-xl bg-[#3B2113] px-4 py-3 text-white shadow-lg active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-[#C87D44]">
+                      <ShoppingBag className="h-4 w-4" />
+                      {cart.length > 0 && (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-extrabold text-[#3B2113]">
+                          {cart.reduce((s, c) => s + c.qty, 0)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-left">
+                      <div className="text-xs font-bold">
+                        {cart.length === 0
+                          ? 'កន្ត្រកទទេ'
+                          : `${cart.reduce((s, c) => s + c.qty, 0)} កែវក្នុងកន្ត្រក`}
+                      </div>
+                      <div className="text-[11px] text-[#EBD9C8]">
+                        {formatRiel(cart.reduce((s, c) => s + c.unitPrice * c.qty, 0))}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="rounded-lg bg-[#C87D44] px-3 py-1.5 text-xs font-bold">
+                    មើលកន្ត្រក & គិតលុយ
+                  </span>
+                </button>
+              </div>
+
+              {/* Mobile Cart Drawer */}
+              {mobileCartOpen && (
+                <div className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs lg:hidden">
+                  <div className="h-[88dvh] w-full overflow-hidden rounded-t-2xl bg-white shadow-2xl">
+                    <CartPanel
+                      cart={cart}
+                      heldOrders={heldOrders}
+                      exchangeRate={settings.exchangeRate}
+                      onUpdateQty={handleUpdateQty}
+                      onRemoveItem={handleRemoveItem}
+                      onClearCart={() => setCart([])}
+                      onHoldOrder={handleHoldOrder}
+                      onResumeOrder={handleResumeOrder}
+                      onDeleteHeldOrder={handleDeleteHeldOrder}
+                      onCheckout={handleCheckout}
+                      onCloseMobile={() => setMobileCartOpen(false)}
+                    />
+                  </div>
+                </div>
+              )}
+            </main>
+          )}
+
+          {activeTab === 'barista' && (
+            <BaristaView orders={orders} onUpdateStatus={handleUpdateOrderStatus} />
+          )}
+
+          {activeTab === 'shift' && (
+            <ShiftStockView
+              shifts={shifts}
+              orders={orders}
+              ingredients={ingredients}
+              currentStaff={currentStaff}
+              onOpenShift={handleOpenShift}
+              onCloseShift={handleCloseShift}
+              onUpdateIngredient={handleUpdateIngredient}
+            />
+          )}
+
+          {activeTab === 'reports' && (
+            <ReportsView
+              orders={orders}
+              settings={settings}
+              onViewReceipt={(order) => setActiveReceipt(order)}
+              onDeleteOrder={handleDeleteOrder}
+            />
+          )}
+
+          {activeTab === 'admin' && (
+            <MenuAdminView
+              menuItems={menuItems}
+              onAddItem={handleAddMenuItem}
+              onUpdateItem={handleUpdateMenuItem}
+              onDeleteItem={handleDeleteMenuItem}
+              onResetMenu={handleResetMenu}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              settings={settings}
+              onSaveSettings={handleSaveSettings}
+              onReloadData={loadBootstrap}
+            />
+          )}
+
+          {customizingItem && (
+            <DrinkCustomizeModal
+              item={customizingItem}
+              exchangeRate={settings.exchangeRate}
+              onClose={() => setCustomizingItem(null)}
+              onAdd={handleAddToCart}
+            />
+          )}
+
+          {activeReceipt && (
+            <ReceiptModal
+              order={activeReceipt}
+              settings={settings}
+              onClose={() => setActiveReceipt(null)}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
