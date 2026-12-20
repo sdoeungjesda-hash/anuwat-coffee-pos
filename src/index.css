@@ -96,18 +96,18 @@ html[data-accent="emerald"] {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-/* Bottom clearance so Floating Dock never covers last card */
-.main-dock-safe-bottom {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+/* Bottom clearance for flush Bottom Bar on mobile */
+.main-bottom-bar-safe {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
-  .main-dock-safe-bottom {
+  .main-bottom-bar-safe {
     padding-bottom: 24px;
   }
 }
 
-/* Glassmorphism Cards (exact dark & crisp light support) */
+/* Cards (exact dark & crisp light support) */
 .ios-glass-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
@@ -126,18 +126,6 @@ html[data-accent="emerald"] {
   background-color: var(--scrim-bg);
   backdrop-filter: blur(2.5px);
   -webkit-backdrop-filter: blur(2.5px);
-}
-
-/* Floating Bottom Dock Blur Backdrop */
-.dock-blur-backdrop {
-  background: linear-gradient(
-    to top,
-    var(--bg-page) 45%,
-    color-mix(in srgb, var(--bg-page) 65%, transparent) 78%,
-    transparent 100%
-  );
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 
 /* Hide Subtitles setting */

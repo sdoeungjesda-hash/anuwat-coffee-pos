@@ -9,19 +9,16 @@ import {
   sendTelegramExpenseNotification,
 } from './utils/telegram';
 import Navbar from './components/Navbar';
-import MobileDock from './components/MobileDock';
-import ProfileDrawer from './components/ProfileDrawer';
+import BottomBar from './components/BottomBar';
 import PinLoginModal from './components/PinLoginModal';
-import HomeDashboard from './components/HomeDashboard';
-import AnalyticsView from './components/AnalyticsView';
+import PosMenuView from './components/PosMenuView';
+import ExpensesView from './components/ExpensesView';
+import ReportsView from './components/ReportsView';
 import InventoryCustomersView from './components/InventoryCustomersView';
 import SettingsView from './components/SettingsView';
-import PosOrderModal from './components/PosOrderModal';
-import ExpenseModal from './components/ExpenseModal';
+import MenuAdminView from './components/MenuAdminView';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
 import ReceiptModal from './components/ReceiptModal';
-import BaristaView from './components/BaristaView';
-import MenuAdminView from './components/MenuAdminView';
 import ToastBar from './components/ToastBar';
 
 const CURRENT_APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -33,11 +30,6 @@ const DEFAULT_UI_PREFS = {
   hideSubtitles: false,
   lang: 'km',
   pinLockEnabled: false,
-};
-
-const DEFAULT_CASH_CONFIG = {
-  openingCashKhr: 100000,
-  supplierPayables: 0,
 };
 
 export default function App() {
@@ -62,10 +54,8 @@ export default function App() {
   });
   const [locked, setLocked] = useState(() => Boolean(uiPrefs.pinLockEnabled));
 
-  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'analytics' | 'inventory' | 'settings' | 'barista' | 'admin'
-  const [posModalOpen, setPosModalOpen] = useState(false);
-  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  // Tab 1 (Home) is directly the Product Menu ('menu') for Solo Seller!
+  const [activeTab, setActiveTab] = useState('menu'); // 'menu' | 'expenses' | 'reports' | 'inventory' | 'settings' | 'admin'
   const [customizingItem, setCustomizingItem] = useState(null);
   const [activeReceipt, setActiveReceipt] = useState(null);
 
@@ -75,15 +65,6 @@ export default function App() {
   const [ingredients, setIngredients] = useState(() => cached?.ingredients || []);
   const [settings, setSettings] = useState(() => cached?.settings || DEFAULT_SETTINGS);
   const [cart, setCart] = useState([]);
-
-  const [cashConfig, setCashConfig] = useState(() => {
-    try {
-      const raw = localStorage.getItem('coffee_plus_cash_v1');
-      return raw ? { ...DEFAULT_CASH_CONFIG, ...JSON.parse(raw) } : DEFAULT_CASH_CONFIG;
-    } catch {
-      return DEFAULT_CASH_CONFIG;
-    }
-  });
 
   const [loyaltyMap, setLoyaltyMap] = useState(() => {
     try {
@@ -181,18 +162,13 @@ export default function App() {
     };
   }, []);
 
-  // Native iOS Edge Swipe Gestures
+  // Clean Edge Swipe back to Menu (Home)
   useEdgeSwipe({
     onSwipeRight: () => {
       if (customizingItem) setCustomizingItem(null);
       else if (activeReceipt) setActiveReceipt(null);
-      else if (expenseModalOpen) setExpenseModalOpen(false);
-      else if (posModalOpen) setPosModalOpen(false);
-      else if (activeTab !== 'home') setActiveTab('home');
-      else setProfileOpen(true);
-    },
-    onSwipeLeft: () => {
-      if (profileOpen) setProfileOpen(false);
+      else if (activeTab === 'admin') setActiveTab('settings');
+      else if (activeTab !== 'menu') setActiveTab('menu');
     },
   });
 
@@ -205,11 +181,6 @@ export default function App() {
       setIsUpdating(false);
       window.location.reload();
     }
-  };
-
-  const handleUpdateCashConfig = (next) => {
-    setCashConfig(next);
-    localStorage.setItem('coffee_plus_cash_v1', JSON.stringify(next));
   };
 
   const handleAddToCart = ({ item, qty, size = 'M', serving = 'ទឹកកក', sweetness, ice, toppings, note, unitPrice }) => {
@@ -263,6 +234,10 @@ export default function App() {
     );
   };
 
+  const handleRemoveItem = (cartId) => {
+    setCart((prev) => prev.filter((c) => c.cartId !== cartId));
+  };
+
   const handleAddCustomerPoint = (phone, delta) => {
     setLoyaltyMap((prev) => {
       const updated = { ...prev, [phone]: Math.max(0, (prev[phone] || 0) + delta) };
@@ -294,7 +269,7 @@ export default function App() {
           .length + 1,
       createdAt: new Date().toISOString(),
       staffName: currentStaff?.name || 'Owner',
-      status: 'pending',
+      status: 'completed',
       ...checkoutData,
     };
 
@@ -304,6 +279,7 @@ export default function App() {
       return next;
     });
     setCart([]);
+    setActiveReceipt(payload);
     showToast('✅ រក្សាទុកការលក់ជោគជ័យ');
 
     sendTelegramOrderNotification(payload, settings);
@@ -329,7 +305,7 @@ export default function App() {
       writeCache({ expenses: next });
       return next;
     });
-    showToast('✅ រក្សាទុកចំណាយជោគជ័យ');
+    showToast('✅ បានកត់ត្រាចំណាយ');
     sendTelegramExpenseNotification(newExpense, settings);
     await posApi.addExpense(newExpense);
     setPendingSyncCount(getPendingSyncQueue().length);
@@ -345,9 +321,14 @@ export default function App() {
     await posApi.deleteExpense(id);
   };
 
-  const handleUpdateOrderStatus = async (orderId, status) => {
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-    await posApi.updateOrderStatus(orderId, status);
+  const handleDeleteOrder = async (orderId) => {
+    setOrders((prev) => {
+      const next = prev.filter((o) => o.id !== orderId);
+      writeCache({ orders: next });
+      return next;
+    });
+    showToast('✓ បានលុបវិក្កយបត្រ');
+    await posApi.deleteOrder(orderId);
   };
 
   const handleUpdateIngredient = async (id, patch) => {
@@ -362,7 +343,6 @@ export default function App() {
     const payload = {
       exportedAt: new Date().toISOString(),
       settings,
-      cashConfig,
       menuItems,
       orders,
       expenses,
@@ -373,7 +353,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `coffee-plus-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `coffee-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('✓ បានទាញយក Backup');
@@ -383,10 +363,6 @@ export default function App() {
   const lowStockCount = useMemo(
     () => ingredients.filter((i) => i.stock <= i.minStock).length,
     [ingredients]
-  );
-  const pendingBaristaCount = useMemo(
-    () => orders.filter((o) => o.status === 'pending' || o.status === 'preparing').length,
-    [orders]
   );
 
   if (locked) {
@@ -417,15 +393,13 @@ export default function App() {
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
         lang={uiPrefs.lang}
-        onOpenPosModal={() => setPosModalOpen(true)}
-        onOpenProfile={() => setProfileOpen(true)}
         onHeaderScrollTop={() => scrollContainerToTop(null)}
       />
 
-      {/* One-Tap Update Banner */}
+      {/* One-Tap Update Banner (appears automatically when a new build is deployed) */}
       {hasNewVersion && (
         <div className="bg-accent no-print px-3 py-2 text-white shadow-sm">
-          <div className="mx-auto flex max-w-[920px] items-center justify-between gap-2">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-bold">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span>មានកំណែថ្មី! ចុចដើម្បីអាប់ដេត</span>
@@ -443,26 +417,42 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content with Dock Safe Bottom */}
-      <main className="main-dock-safe-bottom flex-1">
-        {activeTab === 'home' && (
-          <HomeDashboard
-            orders={orders}
-            expenses={expenses}
+      {/* Main Content */}
+      <main className="main-bottom-bar-safe flex-1">
+        {activeTab === 'menu' && (
+          <PosMenuView
+            menuItems={menuItems}
+            cart={cart}
             settings={settings}
-            cashConfig={cashConfig}
-            onUpdateCashConfig={handleUpdateCashConfig}
-            onOpenPosModal={() => setPosModalOpen(true)}
-            onOpenExpenseModal={() => setExpenseModalOpen(true)}
-            onViewReceipt={(o) => setActiveReceipt(o)}
-            onDeleteExpense={handleDeleteExpense}
+            loyaltyMap={loyaltyMap}
+            onQuickAdd={handleQuickAdd}
+            onOpenCustomize={(item) => setCustomizingItem(item)}
+            onUpdateQty={handleUpdateQty}
+            onRemoveItem={handleRemoveItem}
+            onClearCart={() => setCart([])}
+            onSubmitOrder={handleSubmitOrder}
             onPullRefresh={loadBootstrap}
-            onToast={showToast}
           />
         )}
 
-        {activeTab === 'analytics' && (
-          <AnalyticsView orders={orders} expenses={expenses} settings={settings} />
+        {activeTab === 'expenses' && (
+          <ExpensesView
+            expenses={expenses}
+            settings={settings}
+            onAddExpense={handleAddExpense}
+            onDeleteExpense={handleDeleteExpense}
+          />
+        )}
+
+        {activeTab === 'reports' && (
+          <ReportsView
+            orders={orders}
+            expenses={expenses}
+            settings={settings}
+            onViewReceipt={(o) => setActiveReceipt(o)}
+            onDeleteOrder={handleDeleteOrder}
+            onToast={showToast}
+          />
         )}
 
         {activeTab === 'inventory' && (
@@ -492,10 +482,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'barista' && (
-          <BaristaView orders={orders} lang={uiPrefs.lang} onUpdateStatus={handleUpdateOrderStatus} />
-        )}
-
         {activeTab === 'admin' && (
           <MenuAdminView
             menuItems={menuItems}
@@ -522,58 +508,17 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating 5-Tab iOS Bottom Dock */}
-      <MobileDock
+      {/* Flush Full-Width Bottom Bar (No Floating Dock) */}
+      <BottomBar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         cartCount={cartCount}
         lowStockCount={lowStockCount}
-        onOpenPosModal={() => setPosModalOpen(true)}
-        onScrollHomeTop={() => scrollContainerToTop(null)}
+        onScrollTop={() => scrollContainerToTop(null)}
         lang={uiPrefs.lang}
       />
 
-      {/* Full-Screen POS Order Modal (Center Dock Button) */}
-      <PosOrderModal
-        open={posModalOpen}
-        menuItems={menuItems}
-        cart={cart}
-        settings={settings}
-        loyaltyMap={loyaltyMap}
-        onClose={() => setPosModalOpen(false)}
-        onQuickAdd={handleQuickAdd}
-        onOpenCustomize={(item) => setCustomizingItem(item)}
-        onUpdateQty={handleUpdateQty}
-        onClearCart={() => setCart([])}
-        onSubmitOrder={handleSubmitOrder}
-        onToast={showToast}
-      />
-
-      {/* Quick Expense Modal */}
-      <ExpenseModal
-        open={expenseModalOpen}
-        exchangeRate={settings.exchangeRate}
-        onClose={() => setExpenseModalOpen(false)}
-        onAddExpense={handleAddExpense}
-      />
-
-      {/* Profile / Shop Drawer (Edge Swipe Right on Home or Tap Avatar) */}
-      <ProfileDrawer
-        open={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        settings={settings}
-        currentStaff={currentStaff}
-        pendingBaristaCount={pendingBaristaCount}
-        isUpdating={isUpdating}
-        onAppUpdate={handleAppUpdate}
-        uiPrefs={uiPrefs}
-        onUpdateUiPrefs={updateUiPrefs}
-        onLogout={() => setLocked(true)}
-      />
-
-      {/* Drink Customize Sub-Modal */}
+      {/* Drink Customize Modal */}
       {customizingItem && (
         <DrinkCustomizeModal
           item={customizingItem}
