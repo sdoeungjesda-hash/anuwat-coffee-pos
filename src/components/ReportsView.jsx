@@ -29,7 +29,10 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
     filteredOrders.forEach((o) => {
       totalRevenue += o.total;
       if (o.paymentMethod === 'khqr') khqrTotal += o.total;
-      else cashTotal += o.total;
+      else if (o.paymentMethod === 'split') {
+        cashTotal += o.splitCashRiel || 0;
+        khqrTotal += o.splitKhqrRiel || 0;
+      } else cashTotal += o.total;
 
       o.items.forEach((entry) => {
         totalCups += entry.qty;
@@ -250,10 +253,16 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             o.paymentMethod === 'khqr'
                               ? 'bg-red-50 text-red-700'
+                              : o.paymentMethod === 'split'
+                              ? 'bg-amber-50 text-amber-800'
                               : 'bg-emerald-50 text-emerald-700'
                           }`}
                         >
-                          {o.paymentMethod === 'khqr' ? 'KHQR' : 'សាច់ប្រាក់'}
+                          {o.paymentMethod === 'khqr'
+                            ? 'KHQR'
+                            : o.paymentMethod === 'split'
+                            ? 'បំបែក'
+                            : 'សាច់ប្រាក់'}
                         </span>
                       </td>
                       <td className="py-2.5 text-right font-bold text-[#A45D28]">

@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from 'react';
-import { Clock, AlertTriangle, Plus, Package, Lock, Unlock } from 'lucide-react';
+import { Clock, AlertTriangle, Plus, Package, Lock, Unlock, Send } from 'lucide-react';
 import { formatRiel, formatDateTime } from '../utils/format';
 
 export default function ShiftStockView({
   shifts,
   orders,
   ingredients,
+  settings,
   currentStaff,
   onOpenShift,
   onCloseShift,
@@ -15,6 +16,7 @@ export default function ShiftStockView({
   const [openingCash, setOpeningCash] = useState('100000');
   const [closingCash, setClosingCash] = useState('');
   const [shiftNote, setShiftNote] = useState('');
+  const [tgStatus, setTgStatus] = useState('');
 
   const shiftSales = useMemo(() => {
     if (!activeShift) return { cash: 0, khqr: 0, count: 0 };
@@ -23,7 +25,10 @@ export default function ShiftStockView({
       (acc, o) => {
         acc.count += 1;
         if (o.paymentMethod === 'khqr') acc.khqr += o.total;
-        else acc.cash += o.total;
+        else if (o.paymentMethod === 'split') {
+          acc.cash += o.splitCashRiel || 0;
+          acc.khqr += o.splitKhqrRiel || 0;
+        } else acc.cash += o.total;
         return acc;
       },
       { cash: 0, khqr: 0, count: 0 }
@@ -31,6 +36,39 @@ export default function ShiftStockView({
   }, [activeShift, orders]);
 
   const expectedDrawerCash = (activeShift?.openingCash || 0) + shiftSales.cash;
+
+  const sendTelegramSummary = async (actualCash) => {
+    const token = settings?.telegramBotToken?.trim();
+    const chatId = settings?.telegramChatId?.trim();
+    if (!token || !chatId) {
+      setTgStatus('សូមដាក់ Bot Token & Chat ID ក្នុងការកំណត់ជាមុន!');
+      setTimeout(() => setTgStatus(''), 3000);
+      return;
+    }
+    const text = [
+      `☕ *${settings.shopNameKh} — របាយការណ៍វេនលក់*`,
+      `👤 បុគ្គលិក: ${activeShift?.staffName || currentStaff?.name || 'Cashier'}`,
+      `🧾 វិក្កយបត្រសរុប: ${shiftSales.count}`,
+      `💵 សាច់ប្រាក់: ${formatRiel(shiftSales.cash)}`,
+      `📱 KHQR: ${formatRiel(shiftSales.khqr)}`,
+      `💰 សាច់ប្រាក់ក្នុងថត: ${formatRiel(actualCash || expectedDrawerCash)}`,
+      shiftNote ? `📝 ចំណាំ: ${shiftNote}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'Markdown' }),
+      });
+      setTgStatus('បានផ្ញើចូល Telegram ជោគជ័យ!');
+    } catch {
+      setTgStatus('ផ្ញើមិនបានសម្រេច!');
+    }
+    setTimeout(() => setTgStatus(''), 3000);
+  };
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 md:p-6">
@@ -129,17 +167,32 @@ export default function ShiftStockView({
                   className="w-full rounded-xl border border-[#DFD2C3] px-3 py-2 text-xs focus:border-[#C87D44] focus:outline-none"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onCloseShift(activeShift.id, closingCash || expectedDrawerCash, shiftNote);
-                  setClosingCash('');
-                  setShiftNote('');
-                }}
-                className="w-full rounded-xl bg-[#3B2113] py-2.5 text-xs font-bold text-white hover:bg-[#52301C] cursor-pointer"
-              >
-                បិទវេនលក់ (Close Shift)
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const finalCash = closingCash || expectedDrawerCash;
+                    await onCloseShift(activeShift.id, finalCash, shiftNote);
+                    if (settings?.telegramBotToken && settings?.telegramChatId) {
+                      await sendTelegramSummary(finalCash);
+                    }
+                    setClosingCash('');
+                    setShiftNote('');
+                  }}
+                  className="flex-1 rounded-xl bg-[#3B2113] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#52301C] cursor-pointer"
+                >
+                  បិទវេនលក់ (Close Shift)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTelegramSummary(closingCash || expectedDrawerCash)}
+                  className="flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>Telegram</span>
+                </button>
+              </div>
+              {tgStatus && <p className="text-xs font-bold text-sky-700">{tgStatus}</p>}
             </div>
           </div>
         )}

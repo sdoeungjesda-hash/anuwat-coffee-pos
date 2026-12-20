@@ -1,8 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Search, Plus, ShoppingBag } from 'lucide-react';
-import { CATEGORIES, INITIAL_MENU_ITEMS, DEFAULT_SETTINGS } from './data/menuData';
+import {
+  CATEGORIES,
+  BEST_SELLER_IDS,
+  INITIAL_MENU_ITEMS,
+  DEFAULT_SETTINGS,
+} from './data/menuData';
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
-import { posApi } from './services/api';
+import { posApi, readCache, getPendingSyncQueue } from './services/api';
 import Navbar from './components/Navbar';
 import PinLoginModal from './components/PinLoginModal';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
@@ -30,12 +35,24 @@ export default function App() {
     }
   });
 
+  const cached = useMemo(() => readCache(), []);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncQueue().length);
+
   const [activeTab, setActiveTab] = useState('pos');
-  const [menuItems, setMenuItems] = useState(INITIAL_MENU_ITEMS);
-  const [orders, setOrders] = useState([]);
-  const [shifts, setShifts] = useState([]);
-  const [ingredients, setIngredients] = useState([]);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [menuItems, setMenuItems] = useState(() => cached?.menuItems || INITIAL_MENU_ITEMS);
+  const [orders, setOrders] = useState(() => cached?.orders || []);
+  const [shifts, setShifts] = useState(() => cached?.shifts || []);
+  const [ingredients, setIngredients] = useState(() => cached?.ingredients || []);
+  const [settings, setSettings] = useState(() => cached?.settings || DEFAULT_SETTINGS);
+  const [loyaltyMap, setLoyaltyMap] = useState(() => {
+    try {
+      const raw = localStorage.getItem('anuwat_loyalty_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +77,19 @@ export default function App() {
 
   useEffect(() => {
     loadBootstrap();
+    const handleOnline = async () => {
+      setIsOnline(true);
+      const res = await posApi.flushQueue();
+      setPendingSyncCount(res.remaining);
+      loadBootstrap();
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, [loadBootstrap]);
 
   // Poll orders every 4s for live Barista KDS & multi-device sync
@@ -68,6 +98,7 @@ export default function App() {
       try {
         const data = await posApi.getOrders();
         if (Array.isArray(data)) setOrders(data);
+        setPendingSyncCount(getPendingSyncQueue().length);
       } catch {
         // ignore transient network errors
       }
@@ -100,15 +131,19 @@ export default function App() {
 
   const filteredMenu = useMemo(() => {
     return menuItems.filter((item) => {
-      const matchCat = selectedCategory === 'all' || item.categoryId === selectedCategory;
+      const matchCat =
+        selectedCategory === 'all' ||
+        (selectedCategory === 'bestseller'
+          ? BEST_SELLER_IDS.includes(item.id)
+          : item.categoryId === selectedCategory);
       const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
       return matchCat && matchSearch;
     });
   }, [menuItems, selectedCategory, searchQuery]);
 
-  const handleAddToCart = ({ item, qty, sweetness, ice, toppings, note, unitPrice }) => {
+  const handleAddToCart = ({ item, qty, size = 'M', serving = 'ទឹកកក', sweetness, ice, toppings, note, unitPrice }) => {
     const toppingKey = toppings.map((t) => t.id).sort().join(',');
-    const signature = `${item.id}|${sweetness}|${ice}|${toppingKey}|${note}`;
+    const signature = `${item.id}|${size}|${serving}|${sweetness}|${ice}|${toppingKey}|${note}`;
 
     setCart((prev) => {
       const existing = prev.find((c) => c.signature === signature);
@@ -124,6 +159,8 @@ export default function App() {
           signature,
           item,
           qty,
+          size,
+          serving,
           sweetness,
           ice,
           toppings,
@@ -140,6 +177,8 @@ export default function App() {
     handleAddToCart({
       item,
       qty: 1,
+      size: 'M',
+      serving: 'ទឹកកក',
       sweetness: '100% (ធម្មតា)',
       ice: 'ទឹកកកធម្មតា',
       toppings: [],
@@ -181,9 +220,27 @@ export default function App() {
   };
 
   const handleCheckout = async (checkoutData) => {
+    // Update customer loyalty points locally
+    if (checkoutData.customerPhone) {
+      const cupsBought = checkoutData.items.reduce((s, i) => s + i.qty, 0);
+      const target = settings.loyaltyTargetCups || 10;
+      setLoyaltyMap((prev) => {
+        const cur = prev[checkoutData.customerPhone] || 0;
+        const nextPts = checkoutData.redeemedLoyalty
+          ? Math.max(0, cur - target) + Math.max(0, cupsBought - 1)
+          : cur + cupsBought;
+        const updated = { ...prev, [checkoutData.customerPhone]: nextPts };
+        localStorage.setItem('anuwat_loyalty_v1', JSON.stringify(updated));
+        return updated;
+      });
+    }
+
     const payload = {
       id: `ord-${Date.now()}`,
       orderNumber: generateOrderNumber(orders),
+      queueNumber:
+        orders.filter((o) => o.createdAt?.slice(0, 10) === new Date().toISOString().slice(0, 10))
+          .length + 1,
       createdAt: new Date().toISOString(),
       staffName: currentStaff?.name || 'Cashier',
       shiftId: activeShift?.id || '',
@@ -191,24 +248,20 @@ export default function App() {
       ...checkoutData,
     };
 
-    try {
-      const data = await posApi.createOrder(payload);
-      if (data && data.order) {
-        setOrders((prev) => [data.order, ...prev]);
-        if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
-        setCart([]);
-        setMobileCartOpen(false);
-        setActiveReceipt(data.order);
-        return;
-      }
-    } catch (err) {
-      console.error('Checkout error:', err);
-    }
-
+    // Optimistic instant UI: show receipt immediately without waiting for network!
     setOrders((prev) => [payload, ...prev]);
     setCart([]);
     setMobileCartOpen(false);
     setActiveReceipt(payload);
+
+    posApi.createOrder(payload).then((data) => {
+      setPendingSyncCount(getPendingSyncQueue().length);
+      if (data && data.order && data.order.queueNumber) {
+        setOrders((prev) => prev.map((o) => (o.id === payload.id ? data.order : o)));
+        setActiveReceipt((cur) => (cur && cur.id === payload.id ? data.order : cur));
+      }
+      if (data && Array.isArray(data.ingredients)) setIngredients(data.ingredients);
+    });
   };
 
   const handleUpdateOrderStatus = async (orderId, status) => {
@@ -275,6 +328,8 @@ export default function App() {
         lowStockCount={lowStockCount}
         currentStaff={currentStaff}
         onLogout={handleLogout}
+        isOnline={isOnline}
+        pendingSyncCount={pendingSyncCount}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
         hideViewToggle={isIframePhonePreview}
@@ -388,6 +443,8 @@ export default function App() {
                   cart={cart}
                   heldOrders={heldOrders}
                   exchangeRate={settings.exchangeRate}
+                  loyaltyMap={loyaltyMap}
+                  loyaltyTarget={settings.loyaltyTargetCups || 10}
                   onUpdateQty={handleUpdateQty}
                   onRemoveItem={handleRemoveItem}
                   onClearCart={() => setCart([])}
@@ -439,6 +496,8 @@ export default function App() {
                       cart={cart}
                       heldOrders={heldOrders}
                       exchangeRate={settings.exchangeRate}
+                      loyaltyMap={loyaltyMap}
+                      loyaltyTarget={settings.loyaltyTargetCups || 10}
                       onUpdateQty={handleUpdateQty}
                       onRemoveItem={handleRemoveItem}
                       onClearCart={() => setCart([])}
@@ -463,6 +522,7 @@ export default function App() {
               shifts={shifts}
               orders={orders}
               ingredients={ingredients}
+              settings={settings}
               currentStaff={currentStaff}
               onOpenShift={handleOpenShift}
               onCloseShift={handleCloseShift}

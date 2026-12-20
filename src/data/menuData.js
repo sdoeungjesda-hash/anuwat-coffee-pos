@@ -1,5 +1,6 @@
 export const CATEGORIES = [
   { id: 'all', name: 'ទាំងអស់', color: '#5D3A24' },
+  { id: 'bestseller', name: '⭐ ពេញនិយម', color: '#C87D44' },
   { id: 'coffee', name: 'ប្រភេទកាហ្វេហ្វីន', color: '#7C4D30' },
   { id: 'milktea', name: 'ប្រភេទតែទឹកដោះគោ', color: '#C58B59' },
   { id: 'pearl', name: 'ប្រភេទតែទឹកដោះគោគុជ', color: '#A36A3E' },
@@ -82,6 +83,29 @@ export const INITIAL_MENU_ITEMS = [
   { id: 'lemon-12', categoryId: 'lemon', name: 'តែផាសិនទឹកឃ្មុំក្រូចឆ្មា', price: 5000, image: '/images/drinks/lemon-12.png', available: true },
 ];
 
+export const BEST_SELLER_IDS = [
+  'coffee-02',
+  'coffee-03',
+  'coffee-08',
+  'pearl-01',
+  'passion-02',
+  'matcha-01',
+  'matcha-05',
+  'lemon-11',
+];
+
+export const SIZE_OPTIONS = [
+  { id: 'S', label: 'S (តូច)', priceDelta: -500 },
+  { id: 'M', label: 'M (ធម្មតា)', priceDelta: 0 },
+  { id: 'L', label: 'L (ធំ)', priceDelta: 1000 },
+];
+
+export const SERVING_OPTIONS = [
+  { id: 'iced', label: 'ទឹកកក', priceDelta: 0 },
+  { id: 'hot', label: 'ក្តៅ', priceDelta: 0 },
+  { id: 'frappe', label: 'ក្រឡុក', priceDelta: 1000 },
+];
+
 export const SWEETNESS_OPTIONS = [
   { id: '0', label: '0% (មិនផ្អែម)' },
   { id: '25', label: '25% (ផ្អែមតិច)' },
@@ -113,4 +137,7 @@ export const DEFAULT_SETTINGS = {
   khqrImage: '',
   khqrAccountName: 'AKNUWAT COFFEE',
   khqrAccountNumber: '000 123 456',
+  loyaltyTargetCups: 10,
+  telegramBotToken: '',
+  telegramChatId: '',
 };

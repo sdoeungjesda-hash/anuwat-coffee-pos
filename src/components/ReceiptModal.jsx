@@ -99,7 +99,11 @@ export default function ReceiptModal({ order, settings, onClose }) {
                 <div className="flex justify-between">
                   <span className="text-gray-500">ទូទាត់តាម:</span>
                   <span className="font-semibold">
-                    {order.paymentMethod === 'khqr' ? 'KHQR / ស្កេន QR' : 'សាច់ប្រាក់'}
+                    {order.paymentMethod === 'khqr'
+                      ? 'KHQR / ស្កេន QR'
+                      : order.paymentMethod === 'split'
+                      ? `បំបែក (${formatRiel(order.splitCashRiel)} + KHQR ${formatRiel(order.splitKhqrRiel)})`
+                      : 'សាច់ប្រាក់'}
                   </span>
                 </div>
               </div>
@@ -114,6 +118,8 @@ export default function ReceiptModal({ order, settings, onClose }) {
                       <span>{formatRiel(entry.unitPrice * entry.qty)}</span>
                     </div>
                     <div className="text-[10px] text-gray-500">
+                      {entry.size ? `Size ${entry.size} • ` : ''}
+                      {entry.serving ? `${entry.serving} • ` : ''}
                       {entry.sweetness} • {entry.ice}
                       {entry.toppings?.length > 0 &&
                         ` • +${entry.toppings.map((t) => t.name).join(', ')}`}
@@ -180,6 +186,8 @@ export default function ReceiptModal({ order, settings, onClose }) {
                     {entry.item.name} (x{entry.qty})
                   </div>
                   <div className="mt-1 text-[11px] font-semibold text-gray-700">
+                    {entry.size ? `Size ${entry.size} • ` : ''}
+                    {entry.serving ? `${entry.serving} • ` : ''}
                     {entry.sweetness} • {entry.ice}
                   </div>
                   {entry.toppings?.length > 0 && (
@@ -221,10 +229,13 @@ export default function ReceiptModal({ order, settings, onClose }) {
 
             <div className="w-full rounded-xl bg-[#FAF6F1] px-3 py-2">
               <div className="text-base font-extrabold text-[#A45D28]">
-                {formatRiel(order.total)}
+                {formatRiel(order.paymentMethod === 'split' ? order.splitKhqrRiel : order.total)}
               </div>
               <div className="text-xs font-semibold text-[#7A6252]">
-                {formatUsd(order.total, settings.exchangeRate)}
+                {formatUsd(
+                  order.paymentMethod === 'split' ? order.splitKhqrRiel : order.total,
+                  settings.exchangeRate
+                )}
               </div>
             </div>
           </div>

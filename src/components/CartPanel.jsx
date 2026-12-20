@@ -14,6 +14,8 @@ import {
   UtensilsCrossed,
   ShoppingCart,
   Bike,
+  Gift,
+  Split,
 } from 'lucide-react';
 import { formatRiel, formatUsd } from '../utils/format';
 
@@ -21,6 +23,8 @@ export default function CartPanel({
   cart,
   heldOrders,
   exchangeRate,
+  loyaltyMap = {},
+  loyaltyTarget = 10,
   onUpdateQty,
   onRemoveItem,
   onClearCart,
@@ -32,20 +36,33 @@ export default function CartPanel({
 }) {
   const [orderType, setOrderType] = useState('takeaway'); // 'takeaway' | 'dine_in' | 'delivery'
   const [tableLabel, setTableLabel] = useState('');
-  const [discountType, setDiscountType] = useState('percent'); // 'percent' | 'riel'
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [redeemFreeCup, setRedeemFreeCup] = useState(false);
+
+  const [discountType, setDiscountType] = useState('percent');
   const [discountValue, setDiscountValue] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'khqr'
+  const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'khqr' | 'split'
   const [cashReceived, setCashReceived] = useState('');
-  const [cashCurrency, setCashCurrency] = useState('riel'); // 'riel' | 'usd'
+  const [cashCurrency, setCashCurrency] = useState('riel');
+  const [splitCashAmount, setSplitCashAmount] = useState('');
   const [showHeldList, setShowHeldList] = useState(false);
 
+  const cleanPhone = customerPhone.replace(/\s+/g, '');
+  const currentPoints = cleanPhone.length >= 8 ? loyaltyMap[cleanPhone] || 0 : 0;
+  const canRedeem = currentPoints >= loyaltyTarget && cart.length > 0;
+
   const subtotal = cart.reduce((sum, entry) => sum + entry.unitPrice * entry.qty, 0);
+  const lowestUnitPrice =
+    cart.length > 0 ? Math.min(...cart.map((entry) => entry.unitPrice)) : 0;
+  const loyaltyDiscount = redeemFreeCup && canRedeem ? lowestUnitPrice : 0;
+
   const rawDiscount = Number(discountValue) || 0;
-  const discountAmount =
+  const manualDiscount =
     discountType === 'percent'
       ? Math.min(subtotal, Math.round((subtotal * Math.min(100, Math.max(0, rawDiscount))) / 100))
       : Math.min(subtotal, Math.max(0, rawDiscount));
 
+  const discountAmount = Math.min(subtotal, manualDiscount + loyaltyDiscount);
   const total = Math.max(0, subtotal - discountAmount);
   const totalUsd = total / (Number(exchangeRate) || 4000);
 
@@ -56,6 +73,9 @@ export default function CartPanel({
 
   const changeRiel = paymentMethod === 'cash' && cashReceived !== '' ? receivedRiel - total : 0;
 
+  const splitCash = Math.min(total, Math.max(0, Math.round(Number(splitCashAmount) || 0)));
+  const splitKhqr = Math.max(0, total - splitCash);
+
   const quickCashRiel = [5000, 10000, 20000, 50000];
   const quickCashUsd = [1, 2, 5, 10];
 
@@ -65,24 +85,39 @@ export default function CartPanel({
       items: cart,
       orderType,
       tableLabel: tableLabel.trim(),
+      customerPhone: cleanPhone.length >= 8 ? cleanPhone : '',
+      redeemedLoyalty: redeemFreeCup && canRedeem,
       subtotal,
       discountAmount,
       discountLabel:
-        discountAmount > 0
+        loyaltyDiscount > 0
+          ? `សន្សំកែវឥតគិតថ្លៃ${manualDiscount > 0 ? ` + ${rawDiscount}${discountType === 'percent' ? '%' : '៛'}` : ''}`
+          : manualDiscount > 0
           ? discountType === 'percent'
             ? `${rawDiscount}%`
-            : formatRiel(discountAmount)
+            : formatRiel(manualDiscount)
           : '',
       total,
       paymentMethod,
+      splitCashRiel: paymentMethod === 'split' ? splitCash : 0,
+      splitKhqrRiel: paymentMethod === 'split' ? splitKhqr : 0,
       cashReceivedRiel:
-        paymentMethod === 'cash' ? (cashReceived === '' ? total : receivedRiel) : total,
+        paymentMethod === 'cash'
+          ? cashReceived === ''
+            ? total
+            : receivedRiel
+          : paymentMethod === 'split'
+          ? splitCash
+          : total,
       changeRiel:
         paymentMethod === 'cash' ? (cashReceived === '' ? 0 : Math.max(0, changeRiel)) : 0,
     });
     setDiscountValue('');
     setCashReceived('');
+    setSplitCashAmount('');
     setTableLabel('');
+    setCustomerPhone('');
+    setRedeemFreeCup(false);
   };
 
   const handleHold = () => {
@@ -143,7 +178,7 @@ export default function CartPanel({
         </div>
       </div>
 
-      {/* Held Orders Drawer */}
+      {/* Held Orders */}
       {showHeldList && heldOrders.length > 0 && (
         <div className="space-y-1.5 border-b border-amber-200 bg-amber-50/70 p-3">
           <div className="flex items-center justify-between text-[11px] font-bold text-amber-900">
@@ -188,7 +223,7 @@ export default function CartPanel({
         </div>
       )}
 
-      {/* Order Type & Table Label */}
+      {/* Order Type, Table & Customer Loyalty */}
       <div className="space-y-2 border-b border-[#EFE6DC] bg-[#FAF6F1]/50 px-3.5 py-2.5">
         <div className="grid grid-cols-3 gap-1.5">
           {[
@@ -214,20 +249,53 @@ export default function CartPanel({
             );
           })}
         </div>
-        <input
-          type="text"
-          value={tableLabel}
-          onChange={(e) => setTableLabel(e.target.value)}
-          placeholder={orderType === 'dine_in' ? 'លេខតុ (ឧ. តុ 03)' : 'ឈ្មោះភ្ញៀវ / ចំណាំ (ស្រេចចិត្ត)'}
-          className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
-        />
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <input
+            type="text"
+            value={tableLabel}
+            onChange={(e) => setTableLabel(e.target.value)}
+            placeholder={orderType === 'dine_in' ? 'លេខតុ (ឧ. តុ 03)' : 'ឈ្មោះភ្ញៀវ'}
+            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
+          />
+          <input
+            type="tel"
+            value={customerPhone}
+            onChange={(e) => {
+              setCustomerPhone(e.target.value);
+              setRedeemFreeCup(false);
+            }}
+            placeholder="លេខទូរសព្ទសន្សំកែវ"
+            className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
+          />
+        </div>
+
+        {cleanPhone.length >= 8 && (
+          <div className="flex items-center justify-between rounded-lg bg-[#FDF2E9] px-2.5 py-1.5 text-[11px]">
+            <span className="flex items-center gap-1 font-bold text-[#A45D28]">
+              <Gift className="h-3.5 w-3.5" />
+              សន្សំបាន: {currentPoints} / {loyaltyTarget} កែវ
+            </span>
+            {canRedeem && (
+              <button
+                type="button"
+                onClick={() => setRedeemFreeCup((r) => !r)}
+                className={`rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer ${
+                  redeemFreeCup ? 'bg-emerald-600 text-white' : 'bg-[#C87D44] text-white'
+                }`}
+              >
+                {redeemFreeCup ? 'បានប្ដូរ ១ កែវ!' : 'ប្ដូរ ១ កែវហ្វ្រី'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Cart Items */}
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
         {cart.length === 0 ? (
-          <div className="flex h-40 flex-col items-center justify-center text-center text-[#9A8473]">
-            <ShoppingBag className="mb-2 h-9 w-9 opacity-40" />
+          <div className="flex h-36 flex-col items-center justify-center text-center text-[#9A8473]">
+            <ShoppingBag className="mb-2 h-8 w-8 opacity-40" />
             <p className="text-xs font-medium">មិនទាន់មានភេសជ្ជៈក្នុងកន្ត្រកទេ</p>
           </div>
         ) : (
@@ -252,6 +320,8 @@ export default function CartPanel({
                   </button>
                 </div>
                 <p className="mt-0.5 text-[10px] text-[#7A6252]">
+                  {entry.size ? `Size ${entry.size} • ` : ''}
+                  {entry.serving ? `${entry.serving} • ` : ''}
                   {entry.sweetness} • {entry.ice}
                   {entry.toppings.length > 0 &&
                     ` • +${entry.toppings.map((t) => t.name).join(', ')}`}
@@ -286,7 +356,7 @@ export default function CartPanel({
       </div>
 
       {/* Summary & Payment */}
-      <div className="space-y-2.5 border-t border-[#EFE6DC] bg-[#FAF6F1] p-3.5">
+      <div className="pb-safe space-y-2 border-t border-[#EFE6DC] bg-[#FAF6F1] p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1 text-xs font-semibold text-[#5C4638]">
             <Percent className="h-3.5 w-3.5" />
@@ -319,32 +389,66 @@ export default function CartPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={() => setPaymentMethod('cash')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-[11px] font-bold transition cursor-pointer ${
               paymentMethod === 'cash'
                 ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
                 : 'border-[#DFD2C3] bg-white text-[#5C4638]'
             }`}
           >
-            <Banknote className="h-4 w-4" />
+            <Banknote className="h-3.5 w-3.5" />
             <span>សាច់ប្រាក់</span>
           </button>
           <button
             type="button"
             onClick={() => setPaymentMethod('khqr')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-[11px] font-bold transition cursor-pointer ${
               paymentMethod === 'khqr'
                 ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
                 : 'border-[#DFD2C3] bg-white text-[#5C4638]'
             }`}
           >
-            <QrCode className="h-4 w-4" />
-            <span>KHQR / ស្កេន</span>
+            <QrCode className="h-3.5 w-3.5" />
+            <span>KHQR</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaymentMethod('split')}
+            className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-[11px] font-bold transition cursor-pointer ${
+              paymentMethod === 'split'
+                ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
+                : 'border-[#DFD2C3] bg-white text-[#5C4638]'
+            }`}
+          >
+            <Split className="h-3.5 w-3.5" />
+            <span>បង់បំបែក</span>
           </button>
         </div>
+
+        {paymentMethod === 'split' && (
+          <div className="space-y-1.5 rounded-xl border border-[#E5D8C9] bg-white p-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#5C4638]">បង់សាច់ប្រាក់ (៛)</span>
+              <input
+                type="number"
+                min="0"
+                max={total}
+                step="500"
+                value={splitCashAmount}
+                onChange={(e) => setSplitCashAmount(e.target.value)}
+                placeholder="0"
+                className="w-24 rounded-lg border border-[#DFD2C3] px-2 py-1 text-right font-bold focus:border-[#C87D44] focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#A45D28]">
+              <span>នៅសល់ស្កេន KHQR:</span>
+              <span>{formatRiel(splitKhqr)}</span>
+            </div>
+          </div>
+        )}
 
         {paymentMethod === 'cash' && (
           <div className="space-y-1.5 rounded-xl border border-[#E5D8C9] bg-white p-2">
@@ -426,7 +530,7 @@ export default function CartPanel({
             cart.length === 0 || (paymentMethod === 'cash' && cashReceived !== '' && changeRiel < 0)
           }
           onClick={handleCompleteOrder}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C87D44] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#B26A34] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#C87D44] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#B26A34] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <Receipt className="h-4 w-4" />
           <span>ទូទាត់ប្រាក់ & ចេញវិក្កយបត្រ</span>

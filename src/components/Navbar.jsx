@@ -9,6 +9,9 @@ import {
   ChefHat,
   PackageCheck,
   LogOut,
+  Wifi,
+  WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function Navbar({
@@ -19,6 +22,8 @@ export default function Navbar({
   lowStockCount,
   currentStaff,
   onLogout,
+  isOnline = true,
+  pendingSyncCount = 0,
   phonePreview,
   setPhonePreview,
   hideViewToggle,
@@ -66,16 +71,30 @@ export default function Navbar({
             </div>
           </div>
 
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#F7E5CE] hover:bg-white/20 sm:hidden cursor-pointer"
+          <div className="flex items-center gap-1.5 sm:hidden">
+            <span
+              className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                !isOnline
+                  ? 'bg-red-500/20 text-red-200'
+                  : pendingSyncCount > 0
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'bg-emerald-500/20 text-emerald-200'
+              }`}
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>ចេញ</span>
-            </button>
-          )}
+              {!isOnline ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />}
+              {pendingSyncCount > 0 ? pendingSyncCount : ''}
+            </span>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#F7E5CE] hover:bg-white/20 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>ចេញ</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Navigation Tabs + View Toggle */}
@@ -113,8 +132,35 @@ export default function Navbar({
             })}
           </nav>
 
-          {/* Desktop / Phone Preview Toggle + Logout */}
+          {/* Desktop / Phone Preview Toggle + Sync + Logout */}
           <div className="hidden shrink-0 items-center gap-2 md:flex">
+            <span
+              title={
+                !isOnline
+                  ? 'គ្មានអ៊ីនធឺណិត (រក្សាទុកក្នុងម៉ាស៊ីនសិន)'
+                  : pendingSyncCount > 0
+                  ? `កំពុង Sync ${pendingSyncCount} កុម្ម៉ង់`
+                  : 'ភ្ជាប់អ៊ីនធឺណិតល្អ'
+              }
+              className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold ${
+                !isOnline
+                  ? 'bg-red-500/20 text-red-200'
+                  : pendingSyncCount > 0
+                  ? 'bg-amber-500/20 text-amber-200'
+                  : 'bg-emerald-500/20 text-emerald-200'
+              }`}
+            >
+              {!isOnline ? (
+                <WifiOff className="h-3.5 w-3.5" />
+              ) : pendingSyncCount > 0 ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Wifi className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {!isOnline ? 'Offline' : pendingSyncCount > 0 ? `Sync (${pendingSyncCount})` : 'Online'}
+              </span>
+            </span>
             {!hideViewToggle && setPhonePreview && (
               <div className="flex items-center rounded-xl bg-white/10 p-1">
                 <button

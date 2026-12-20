@@ -1,4 +1,6 @@
 const GAS_URL_KEY = 'anuwat_gas_url';
+const CACHE_KEY = 'anuwat_pos_cache_v2';
+const QUEUE_KEY = 'anuwat_pos_sync_queue_v1';
 
 export function getGoogleSheetUrl() {
   return localStorage.getItem(GAS_URL_KEY) || import.meta.env.VITE_GAS_URL || '';
@@ -13,6 +15,39 @@ export function setGoogleSheetUrl(url) {
   }
 }
 
+export function readCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCache(patch) {
+  try {
+    const prev = readCache() || {};
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...prev, ...patch }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getPendingSyncQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function enqueueSync(op) {
+  const q = getPendingSyncQueue();
+  q.push({ ...op, queuedAt: Date.now() });
+  localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+}
+
 async function postGas(url, payload) {
   const res = await fetch(url, {
     method: 'POST',
@@ -23,7 +58,48 @@ async function postGas(url, payload) {
 }
 
 export const posApi = {
+  async flushQueue() {
+    const queue = getPendingSyncQueue();
+    if (queue.length === 0 || !navigator.onLine) return { flushed: 0, remaining: queue.length };
+
+    const remaining = [];
+    let flushed = 0;
+    const gasUrl = getGoogleSheetUrl();
+
+    for (const op of queue) {
+      try {
+        if (op.type === 'createOrder') {
+          if (gasUrl) await postGas(gasUrl, { action: 'createOrder', order: op.payload });
+          else {
+            await fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(op.payload),
+            });
+          }
+          flushed += 1;
+        } else if (op.type === 'updateOrderStatus') {
+          if (gasUrl) await postGas(gasUrl, { action: 'updateOrderStatus', ...op.payload });
+          else {
+            await fetch(`/api/orders/${op.payload.id}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: op.payload.status }),
+            });
+          }
+          flushed += 1;
+        }
+      } catch {
+        remaining.push(op);
+      }
+    }
+
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
+    return { flushed, remaining: remaining.length };
+  },
+
   async bootstrap(fallbackMenuItems) {
+    await this.flushQueue();
     const gasUrl = getGoogleSheetUrl();
     if (gasUrl) {
       const res = await fetch(`${gasUrl}?action=bootstrap`);
@@ -32,47 +108,68 @@ export const posApi = {
         await postGas(gasUrl, { action: 'seedMenu', menuItems: fallbackMenuItems });
         data.menuItems = fallbackMenuItems;
       }
+      writeCache(data);
       return data;
     }
     const res = await fetch('/api/bootstrap');
     if (!res.ok) throw new Error('Bootstrap failed');
-    return res.json();
+    const data = await res.json();
+    writeCache(data);
+    return data;
   },
 
   async getOrders() {
+    await this.flushQueue();
     const gasUrl = getGoogleSheetUrl();
     if (gasUrl) {
       const res = await fetch(`${gasUrl}?action=orders`);
-      return res.json();
+      const data = await res.json();
+      if (Array.isArray(data)) writeCache({ orders: data });
+      return data;
     }
     const res = await fetch('/api/orders');
     if (!res.ok) throw new Error('Orders fetch failed');
-    return res.json();
+    const data = await res.json();
+    if (Array.isArray(data)) writeCache({ orders: data });
+    return data;
   },
 
   async createOrder(order) {
     const gasUrl = getGoogleSheetUrl();
-    if (gasUrl) {
-      return postGas(gasUrl, { action: 'createOrder', order });
+    try {
+      if (!navigator.onLine) throw new Error('Offline');
+      if (gasUrl) {
+        return await postGas(gasUrl, { action: 'createOrder', order });
+      }
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(order),
+      });
+      if (!res.ok) throw new Error('Server error');
+      return await res.json();
+    } catch {
+      enqueueSync({ type: 'createOrder', payload: order });
+      return { ok: true, offline: true, order };
     }
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(order),
-    });
-    return res.json();
   },
 
   async updateOrderStatus(id, status) {
     const gasUrl = getGoogleSheetUrl();
-    if (gasUrl) {
-      return postGas(gasUrl, { action: 'updateOrderStatus', id, status });
+    try {
+      if (!navigator.onLine) throw new Error('Offline');
+      if (gasUrl) {
+        return await postGas(gasUrl, { action: 'updateOrderStatus', id, status });
+      }
+      return await fetch(`/api/orders/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+    } catch {
+      enqueueSync({ type: 'updateOrderStatus', payload: { id, status } });
+      return { ok: true, offline: true };
     }
-    return fetch(`/api/orders/${id}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
   },
 
   async deleteOrder(id) {
@@ -181,6 +278,7 @@ export const posApi = {
   },
 
   async saveSettings(settings) {
+    writeCache({ settings });
     const gasUrl = getGoogleSheetUrl();
     if (gasUrl) {
       return postGas(gasUrl, { action: 'saveSettings', settings });

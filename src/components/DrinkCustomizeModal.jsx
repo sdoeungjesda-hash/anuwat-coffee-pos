@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
 import { X, Plus, Minus, Check } from 'lucide-react';
-import { SWEETNESS_OPTIONS, ICE_OPTIONS, TOPPING_OPTIONS } from '../data/menuData';
+import {
+  SIZE_OPTIONS,
+  SERVING_OPTIONS,
+  SWEETNESS_OPTIONS,
+  ICE_OPTIONS,
+  TOPPING_OPTIONS,
+} from '../data/menuData';
 import { formatRiel, formatUsd } from '../utils/format';
 
 export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd }) {
+  const [size, setSize] = useState('M');
+  const [serving, setServing] = useState('iced');
   const [sweetness, setSweetness] = useState('100');
   const [ice, setIce] = useState('normal');
   const [selectedToppings, setSelectedToppings] = useState([]);
@@ -20,8 +28,10 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
     );
   };
 
+  const sizeObj = SIZE_OPTIONS.find((s) => s.id === size) || SIZE_OPTIONS[1];
+  const servingObj = SERVING_OPTIONS.find((s) => s.id === serving) || SERVING_OPTIONS[0];
   const toppingsTotal = selectedToppings.reduce((sum, t) => sum + t.price, 0);
-  const unitPrice = item.price + toppingsTotal;
+  const unitPrice = Math.max(500, item.price + sizeObj.priceDelta + servingObj.priceDelta + toppingsTotal);
   const totalPrice = unitPrice * qty;
 
   const handleConfirm = () => {
@@ -30,8 +40,10 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
     onAdd({
       item,
       qty,
+      size: sizeObj.id,
+      serving: servingObj.label,
       sweetness: sweetObj?.label || '100%',
-      ice: iceObj?.label || 'ទឹកកកធម្មតា',
+      ice: serving === 'hot' ? 'ក្តៅ (គ្មានទឹកកក)' : iceObj?.label || 'ទឹកកកធម្មតា',
       toppings: selectedToppings,
       note: note.trim(),
       unitPrice,
@@ -53,7 +65,7 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
             <div>
               <h3 className="text-lg font-bold text-[#2C1A12]">{item.name}</h3>
               <p className="text-sm font-semibold text-[#A45D28]">
-                {formatRiel(item.price)} ({formatUsd(item.price, exchangeRate)})
+                {formatRiel(unitPrice)} ({formatUsd(unitPrice, exchangeRate)})
               </p>
             </div>
           </div>
@@ -66,10 +78,65 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {/* Size & Serving */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
+                ទំហំកែវ (Size)
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SIZE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSize(opt.id)}
+                    className={`rounded-xl border px-2 py-2 text-center text-xs font-bold transition cursor-pointer ${
+                      size === opt.id
+                        ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
+                        : 'border-[#E6DDD3] bg-white text-[#5C4638] hover:bg-[#FAF6F1]'
+                    }`}
+                  >
+                    <div>{opt.id}</div>
+                    {opt.priceDelta !== 0 && (
+                      <div className="text-[10px] font-medium">
+                        {opt.priceDelta > 0 ? `+${opt.priceDelta}` : opt.priceDelta}៛
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
+                ប្រភេទឆុង (Serving)
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SERVING_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setServing(opt.id)}
+                    className={`rounded-xl border px-2 py-2 text-center text-xs font-bold transition cursor-pointer ${
+                      serving === opt.id
+                        ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
+                        : 'border-[#E6DDD3] bg-white text-[#5C4638] hover:bg-[#FAF6F1]'
+                    }`}
+                  >
+                    <div>{opt.label}</div>
+                    {opt.priceDelta > 0 && (
+                      <div className="text-[10px] font-medium">+{opt.priceDelta}៛</div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* Sweetness */}
           <div>
-            <label className="mb-2 block text-sm font-bold text-[#4A2E1E]">
+            <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
               កម្រិតផ្អែម (Sweetness)
             </label>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
@@ -90,32 +157,34 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
             </div>
           </div>
 
-          {/* Ice */}
-          <div>
-            <label className="mb-2 block text-sm font-bold text-[#4A2E1E]">
-              កម្រិតទឹកកក (Ice)
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {ICE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setIce(opt.id)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
-                    ice === opt.id
-                      ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
-                      : 'border-[#E6DDD3] bg-white text-[#5C4638] hover:bg-[#FAF6F1]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          {/* Ice (hidden if Hot) */}
+          {serving !== 'hot' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
+                កម្រិតទឹកកក (Ice)
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {ICE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setIce(opt.id)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                      ice === opt.id
+                        ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
+                        : 'border-[#E6DDD3] bg-white text-[#5C4638] hover:bg-[#FAF6F1]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Toppings */}
           <div>
-            <label className="mb-2 block text-sm font-bold text-[#4A2E1E]">
+            <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
               បន្ថែម Topping (ស្រេចចិត្ត)
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -153,7 +222,7 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
 
           {/* Note */}
           <div>
-            <label className="mb-1.5 block text-sm font-bold text-[#4A2E1E]">
+            <label className="mb-1.5 block text-xs font-bold text-[#4A2E1E]">
               កំណត់សម្គាល់ (Note)
             </label>
             <input
@@ -167,7 +236,7 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-[#EFE6DC] bg-[#FAF6F1] px-5 py-4">
+        <div className="pb-safe flex items-center justify-between border-t border-[#EFE6DC] bg-[#FAF6F1] px-5 py-4">
           <div className="flex items-center gap-2 rounded-xl border border-[#DFD2C3] bg-white px-2 py-1">
             <button
               type="button"

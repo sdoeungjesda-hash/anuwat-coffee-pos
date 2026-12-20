@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Save, Upload, Trash2, CheckCircle2, FileSpreadsheet } from 'lucide-react';
+import { Save, Upload, Trash2, CheckCircle2, FileSpreadsheet, Send } from 'lucide-react';
 import { getGoogleSheetUrl, setGoogleSheetUrl } from '../services/api';
 
 export default function SettingsView({ settings, onSaveSettings, onReloadData }) {
@@ -153,6 +153,56 @@ export default function SettingsView({ settings, onSaveSettings, onReloadData })
                   មិនទាន់មានរូបភាព KHQR ទេ
                 </p>
               )}
+            </div>
+          </div>
+        </div>
+
+        {/* Loyalty & Telegram Notification */}
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Send className="h-4 w-4 text-sky-700" />
+            <h3 className="text-sm font-bold text-[#2C1A12]">
+              សន្សំកែវអតិថិជន (Loyalty) & របាយការណ៍ Telegram
+            </h3>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#4A2E1E]">
+                ចំនួនកែវថែម ១ (កែវ)
+              </label>
+              <input
+                type="number"
+                min="3"
+                value={form.loyaltyTargetCups ?? 10}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, loyaltyTargetCups: Number(e.target.value) || 10 }))
+                }
+                className="w-full rounded-xl border border-[#DFD2C3] bg-white px-3 py-2 text-xs font-bold focus:border-sky-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#4A2E1E]">
+                Telegram Bot Token
+              </label>
+              <input
+                type="text"
+                value={form.telegramBotToken || ''}
+                onChange={(e) => setForm((f) => ({ ...f, telegramBotToken: e.target.value }))}
+                placeholder="123456:ABC-DEF..."
+                className="w-full rounded-xl border border-[#DFD2C3] bg-white px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#4A2E1E]">
+                Telegram Chat ID
+              </label>
+              <input
+                type="text"
+                value={form.telegramChatId || ''}
+                onChange={(e) => setForm((f) => ({ ...f, telegramChatId: e.target.value }))}
+                placeholder="-100123456789"
+                className="w-full rounded-xl border border-[#DFD2C3] bg-white px-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
+              />
             </div>
           </div>
         </div>
