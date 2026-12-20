@@ -25,6 +25,11 @@ export default function MobileDock({
   const t = useT(lang);
   const role = currentStaff?.role || 'manager';
   const canSell = role === 'cashier' || role === 'manager';
+  // Tapping a dock tab always shows the top of the page
+  const go = (tab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const isMoreActive = ['barista', 'shift', 'admin', 'settings'].includes(activeTab);
 
   return (
@@ -56,16 +61,16 @@ export default function MobileDock({
       {/* Clean 5-Button Solo-Owner Bottom Dock (Zero duplicate icons) */}
       <nav
         aria-label="Mobile Navigation Dock"
-        className="pb-safe border-t border-[#E5D8C9] bg-white px-2 pt-1.5 shadow-[0_-4px_20px_rgba(44,26,18,0.07)]"
+        className="pb-safe border-t border-[#55331F] bg-[#3B2113] px-2 pt-1.5 shadow-[0_-4px_20px_rgba(44,26,18,0.25)]"
       >
         {canSell ? (
           <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1">
             {/* 1. POS */}
             <button
               type="button"
-              onClick={() => setActiveTab('pos')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                activeTab === 'pos' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              onClick={() => go('pos')}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'pos' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
               <Store className={`h-5 w-5 ${activeTab === 'pos' ? 'stroke-[2.5]' : ''}`} />
@@ -75,9 +80,9 @@ export default function MobileDock({
             {/* 2. Expenses */}
             <button
               type="button"
-              onClick={() => setActiveTab('expenses')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                activeTab === 'expenses' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              onClick={() => go('expenses')}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'expenses' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
               <Wallet className={`h-5 w-5 ${activeTab === 'expenses' ? 'stroke-[2.5]' : ''}`} />
@@ -89,13 +94,13 @@ export default function MobileDock({
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="relative -mt-4 flex h-13 w-13 flex-col items-center justify-center rounded-2xl bg-[#3B2113] text-white shadow-md ring-4 ring-white transition active:scale-95 cursor-pointer"
+                className="relative -mt-4 flex h-13 w-13 flex-col items-center justify-center rounded-2xl bg-[#C87D44] text-white shadow-md ring-4 ring-[#3B2113] transition active:scale-95 cursor-pointer"
                 aria-label={t.cartShort}
               >
                 <ShoppingBag className="h-5 w-5 text-[#F7E5CE]" />
                 <span className="text-[9px] font-bold text-[#EBD9C8]">{t.cartShort}</span>
                 {cartCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C87D44] px-1 text-[10px] font-extrabold text-white shadow-xs">
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white shadow-xs">
                     {cartCount}
                   </span>
                 )}
@@ -105,9 +110,9 @@ export default function MobileDock({
             {/* 4. Reports (Profit & Loss) */}
             <button
               type="button"
-              onClick={() => setActiveTab('reports')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                activeTab === 'reports' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              onClick={() => go('reports')}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'reports' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
               <BarChart3 className={`h-5 w-5 ${activeTab === 'reports' ? 'stroke-[2.5]' : ''}`} />
@@ -118,8 +123,8 @@ export default function MobileDock({
             <button
               type="button"
               onClick={onOpenProfile}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                isMoreActive ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                isMoreActive ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
               <div className="relative">
@@ -137,9 +142,9 @@ export default function MobileDock({
           <div className="mx-auto grid max-w-xs grid-cols-2 items-center gap-2">
             <button
               type="button"
-              onClick={() => setActiveTab('barista')}
+              onClick={() => go('barista')}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold cursor-pointer ${
-                activeTab === 'barista' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+                activeTab === 'barista' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
               <ChefHat className="h-5 w-5" />
@@ -148,7 +153,7 @@ export default function MobileDock({
             <button
               type="button"
               onClick={onOpenProfile}
-              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold text-[#6E5646] cursor-pointer"
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold text-[#CDB8A5] cursor-pointer"
             >
               <LayoutGrid className="h-5 w-5" />
               <span>{t.profileShort}</span>

@@ -88,7 +88,7 @@ export default function MenuAdminView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
         <div>
-          <h2 className="text-lg font-bold text-[#2C1A12]">គ្រប់គ្រងមុខទំនិញ ({menuItems.length} មុខ)</h2>
+          <h2 className="text-lg font-bold text-[#2C1A12]">គ្រប់គ្រងម៉ឺនុយ ({menuItems.length} មុខ)</h2>
           <p className="text-xs text-[#7A6252]">បន្ថែមមុខភេសជ្ជៈថ្មី កែតម្លៃ ឬបិទ/បើកការលក់</p>
         </div>
 
