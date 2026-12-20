@@ -1,20 +1,9 @@
 import React, { useState, useMemo } from 'react';
-import {
-  Calendar,
-  TrendingUp,
-  TrendingDown,
-  Wallet,
-  Download,
-  Eye,
-  Trash2,
-  Send,
-  BarChart3,
-} from 'lucide-react';
+import { Calendar, TrendingUp, TrendingDown, Wallet, Eye, Trash2, Send } from 'lucide-react';
 import { formatRiel, formatUsd, formatDateTime, isSameDay, isSameMonth } from '../utils/format';
 import { sendTelegramDailySummary } from '../utils/telegram';
 import { hapticLight } from '../utils/haptics';
 import CustomMiniCalendar from './CustomMiniCalendar';
-import AnalyticsView from './AnalyticsView';
 
 export default function ReportsView({
   orders = [],
@@ -24,10 +13,9 @@ export default function ReportsView({
   onDeleteOrder,
   onToast,
 }) {
-  const [filterMode, setFilterMode] = useState('today'); // 'today' | 'month' | 'all' | 'custom'
+  const [filterMode, setFilterMode] = useState('today'); // 'today' | 'month' | 'custom'
   const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [showCalendar, setShowCalendar] = useState(false);
-  const [showCharts, setShowCharts] = useState(false);
 
   const exchangeRate = Number(settings?.exchangeRate) || 4000;
 
@@ -36,11 +24,8 @@ export default function ReportsView({
     return orders.filter((o) => {
       if (filterMode === 'today') return isSameDay(o.createdAt, now);
       if (filterMode === 'month') return isSameMonth(o.createdAt, now);
-      if (filterMode === 'custom') {
-        const target = new Date(`${customDate}T00:00:00`);
-        return isSameDay(o.createdAt, target);
-      }
-      return true;
+      const target = new Date(`${customDate}T00:00:00`);
+      return isSameDay(o.createdAt, target);
     });
   }, [orders, filterMode, customDate]);
 
@@ -50,11 +35,8 @@ export default function ReportsView({
       const ts = ex.createdAt || ex.date;
       if (filterMode === 'today') return isSameDay(ts, now);
       if (filterMode === 'month') return isSameMonth(ts, now);
-      if (filterMode === 'custom') {
-        const target = new Date(`${customDate}T00:00:00`);
-        return isSameDay(ts, target);
-      }
-      return true;
+      const target = new Date(`${customDate}T00:00:00`);
+      return isSameDay(ts, target);
     });
   }, [expenses, filterMode, customDate]);
 
@@ -69,10 +51,7 @@ export default function ReportsView({
       const amt = Number(o.total) || 0;
       totalRevenue += amt;
       if (o.paymentMethod === 'khqr') khqrSales += amt;
-      else if (o.paymentMethod === 'split') {
-        cashSales += Number(o.splitCashRiel) || 0;
-        khqrSales += Number(o.splitKhqrRiel) || 0;
-      } else cashSales += amt;
+      else cashSales += amt;
 
       (o.items || []).forEach((entry) => {
         totalCups += entry.qty || 1;
@@ -89,15 +68,7 @@ export default function ReportsView({
       });
     });
 
-    let totalExpenses = 0;
-    let cashExpenses = 0;
-    let khqrExpenses = 0;
-    filteredExpenses.forEach((ex) => {
-      const amt = Number(ex.amountRiel) || 0;
-      totalExpenses += amt;
-      if (ex.paymentMethod === 'khqr') khqrExpenses += amt;
-      else cashExpenses += amt;
-    });
+    const totalExpenses = filteredExpenses.reduce((s, e) => s + (Number(e.amountRiel) || 0), 0);
 
     return {
       totalRevenue,
@@ -105,23 +76,15 @@ export default function ReportsView({
       cashSales,
       khqrSales,
       totalExpenses,
-      cashExpenses,
-      khqrExpenses,
       netProfit: totalRevenue - totalExpenses,
       topItems: Array.from(itemMap.values())
         .sort((a, b) => b.qty - a.qty)
-        .slice(0, 8),
+        .slice(0, 6),
     };
   }, [filteredOrders, filteredExpenses]);
 
   const periodLabel =
-    filterMode === 'today'
-      ? 'ថ្ងៃនេះ'
-      : filterMode === 'month'
-      ? 'ខែនេះ'
-      : filterMode === 'custom'
-      ? customDate
-      : 'ទាំងអស់';
+    filterMode === 'today' ? 'ថ្ងៃនេះ' : filterMode === 'month' ? 'ខែនេះ' : customDate;
 
   const handleSendTelegram = async () => {
     hapticLight();
@@ -134,43 +97,22 @@ export default function ReportsView({
         cashSales: stats.cashSales,
         khqrSales: stats.khqrSales,
         totalExpenses: stats.totalExpenses,
-        cashExpenses: stats.cashExpenses,
-        khqrExpenses: stats.khqrExpenses,
+        cashExpenses: stats.totalExpenses,
+        khqrExpenses: 0,
       },
       settings
     );
-    if (onToast) onToast(res?.ok ? '✅ បានផ្ញើសង្ខេបចូល Telegram' : '⚠️ ផ្ញើមិនបានសម្រេច');
-  };
-
-  const exportCsv = () => {
-    const headers = ['OrderNumber', 'DateTime', 'Cups', 'PaymentMethod', 'Discount', 'TotalRiel'];
-    const rows = filteredOrders.map((o) => [
-      o.orderNumber,
-      o.createdAt,
-      (o.items || []).reduce((s, i) => s + i.qty, 0),
-      o.paymentMethod,
-      o.discountAmount,
-      o.total,
-    ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `coffee-sales-${filterMode}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (onToast) onToast(res?.ok ? '✅ បានផ្ញើចូល Telegram' : '⚠️ ផ្ញើមិនបានសម្រេច');
   };
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-3 p-3 sm:p-4">
-      {/* Filter & Actions Bar */}
-      <div className="ios-glass-card flex flex-wrap items-center justify-between gap-2 rounded-3xl p-3.5">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <div className="mx-auto max-w-[1000px] space-y-3.5 p-3 sm:p-4">
+      {/* Simple Filter + Telegram Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E8DCD0] bg-white p-3 shadow-xs">
+        <div className="flex items-center gap-1.5">
           {[
             { id: 'today', label: 'ថ្ងៃនេះ' },
             { id: 'month', label: 'ខែនេះ' },
-            { id: 'all', label: 'ទាំងអស់' },
           ].map((btn) => (
             <button
               key={btn.id}
@@ -179,10 +121,8 @@ export default function ReportsView({
                 hapticLight();
                 setFilterMode(btn.id);
               }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                filterMode === btn.id
-                  ? 'bg-accent text-white'
-                  : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)]'
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                filterMode === btn.id ? 'bg-[#3B2113] text-white' : 'bg-[#FAF6F1] text-[#5C4638]'
               }`}
             >
               {btn.label}
@@ -195,9 +135,7 @@ export default function ReportsView({
               setShowCalendar(true);
             }}
             className={`flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
-              filterMode === 'custom'
-                ? 'bg-accent text-white'
-                : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)]'
+              filterMode === 'custom' ? 'bg-[#3B2113] text-white' : 'bg-[#FAF6F1] text-[#5C4638]'
             }`}
           >
             <Calendar className="h-3.5 w-3.5" />
@@ -205,161 +143,118 @@ export default function ReportsView({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              hapticLight();
-              setShowCharts((s) => !s);
-            }}
-            className={`flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
-              showCharts ? 'bg-accent text-white' : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)]'
-            }`}
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span>ក្រាហ្វិក</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSendTelegram}
-            className="flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>Telegram</span>
-          </button>
-          <button
-            type="button"
-            onClick={exportCsv}
-            disabled={filteredOrders.length === 0}
-            className="flex items-center gap-1 rounded-xl bg-[var(--bg-surface-2)] px-2.5 py-1.5 text-xs font-bold disabled:opacity-40 cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>CSV</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleSendTelegram}
+          className="flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
+        >
+          <Send className="h-3.5 w-3.5" />
+          <span>ផ្ញើចូល Telegram</span>
+        </button>
       </div>
 
-      {/* 3 Clean KPI Cards: Sales, Expenses, Net Profit */}
+      {/* 3 Essential Numbers: Sales - Expenses = Net */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="ios-glass-card rounded-3xl p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
-            <span>ការលក់ ({stats.totalCups} កែវ)</span>
+        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
+            <span>លក់បាន ({stats.totalCups} កែវ)</span>
             <TrendingUp className="h-4 w-4" />
           </div>
-          <div className="tnum mt-1.5 text-xl font-black text-emerald-700 dark:text-emerald-300">
+          <div className="tnum mt-1 text-xl font-extrabold text-emerald-700">
             {formatRiel(stats.totalRevenue)}
           </div>
-          <div className="tnum mt-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+          <div className="tnum text-[11px] font-medium text-[#7A6252]">
             {formatUsd(stats.totalRevenue, exchangeRate)} • {filteredOrders.length} វិក្កយបត្រ
           </div>
         </div>
 
-        <div className="ios-glass-card rounded-3xl p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-rose-600 dark:text-rose-400">
+        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-red-600">
             <span>ចំណាយទិញចូល</span>
             <TrendingDown className="h-4 w-4" />
           </div>
-          <div className="tnum mt-1.5 text-xl font-black text-rose-600 dark:text-rose-300">
+          <div className="tnum mt-1 text-xl font-extrabold text-red-600">
             -{formatRiel(stats.totalExpenses)}
           </div>
-          <div className="tnum mt-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+          <div className="tnum text-[11px] font-medium text-[#7A6252]">
             -{formatUsd(stats.totalExpenses, exchangeRate)} • {filteredExpenses.length} មុខ
           </div>
         </div>
 
-        <div className="ios-glass-card rounded-3xl border-2 border-[var(--accent)] p-4">
-          <div className="flex items-center justify-between text-xs font-bold text-accent">
-            <span>ចំណេញសុទ្ធ</span>
+        <div className="rounded-2xl border-2 border-[#C87D44] bg-[#FDF7F0] p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-[#A45D28]">
+            <span>សល់សុទ្ធ (ចំណូល − ចំណាយ)</span>
             <Wallet className="h-4 w-4" />
           </div>
           <div
-            className={`tnum mt-1.5 text-xl font-black ${
-              stats.netProfit >= 0 ? 'text-[var(--text-primary)]' : 'text-rose-600'
+            className={`tnum mt-1 text-xl font-extrabold ${
+              stats.netProfit >= 0 ? 'text-[#2C1A12]' : 'text-red-600'
             }`}
           >
             {formatRiel(stats.netProfit)}
           </div>
-          <div className="tnum mt-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+          <div className="tnum text-[11px] font-semibold text-[#7A6252]">
             ≈ {formatUsd(stats.netProfit, exchangeRate)}
           </div>
         </div>
       </div>
 
-      {/* Collapsible Visual Charts */}
-      {showCharts && (
-        <div className="-mx-3">
-          <AnalyticsView orders={orders} expenses={expenses} settings={settings} />
-        </div>
-      )}
-
-      {/* Top Drinks & Order History */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="ios-glass-card rounded-3xl p-4">
-          <h3 className="mb-3 text-sm font-extrabold">ភេសជ្ជៈលក់ដាច់បំផុត</h3>
+      {/* Top Drinks & Invoice List */}
+      <div className="grid gap-3.5 lg:grid-cols-3">
+        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
+          <h3 className="mb-2.5 text-sm font-bold text-[#2C1A12]">លក់ដាច់បំផុត</h3>
           {stats.topItems.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[var(--text-muted)]">មិនទាន់មានទិន្នន័យលក់</p>
+            <p className="py-6 text-center text-xs text-[#9A8473]">មិនទាន់មានទិន្នន័យ</p>
           ) : (
             <div className="space-y-2">
               {stats.topItems.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between rounded-2xl bg-[var(--bg-surface-2)] p-2.5"
+                  className="flex items-center justify-between rounded-xl bg-[#FAF6F1] p-2"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="tnum bg-accent flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black text-white">
+                  <div className="flex items-center gap-2">
+                    <span className="tnum flex h-5 w-5 items-center justify-center rounded-full bg-[#C87D44] text-[10px] font-bold text-white">
                       {idx + 1}
                     </span>
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="h-9 w-9 rounded-xl bg-[var(--bg-surface)] object-contain p-0.5"
-                    />
-                    <div>
-                      <div className="text-xs font-bold">{item.name}</div>
-                      <div className="tnum text-[10px] text-[var(--text-secondary)]">{item.qty} កែវ</div>
-                    </div>
+                    <span className="text-xs font-bold text-[#2C1A12]">{item.name}</span>
                   </div>
-                  <div className="tnum text-xs font-extrabold text-accent">
-                    {formatRiel(item.revenue)}
-                  </div>
+                  <span className="tnum text-xs font-extrabold text-[#A45D28]">{item.qty} កែវ</span>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="ios-glass-card rounded-3xl p-4 lg:col-span-2">
-          <h3 className="mb-3 text-sm font-extrabold">ប្រវត្តិវិក្កយបត្រ</h3>
+        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs lg:col-span-2">
+          <h3 className="mb-2.5 text-sm font-bold text-[#2C1A12]">វិក្កយបត្រលក់</h3>
           {filteredOrders.length === 0 ? (
-            <p className="py-10 text-center text-xs text-[var(--text-muted)]">
-              មិនទាន់មានវិក្កយបត្រក្នុងចន្លោះពេលនេះទេ
-            </p>
+            <p className="py-8 text-center text-xs text-[#9A8473]">មិនទាន់មានវិក្កយបត្រទេ</p>
           ) : (
             <div className="space-y-2">
               {filteredOrders.map((o) => (
                 <div
                   key={o.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-surface-2)] px-3 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#F0E7DD] bg-[#FAF6F1]/60 px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="tnum font-extrabold">{o.orderNumber}</div>
-                    <div className="text-[10px] text-[var(--text-secondary)]">
+                    <div className="tnum font-bold text-[#2C1A12]">{o.orderNumber}</div>
+                    <div className="text-[10px] text-[#7A6252]">
                       {formatDateTime(o.createdAt)} • {(o.items || []).reduce((s, i) => s + i.qty, 0)} កែវ
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="tnum font-extrabold text-accent">{formatRiel(o.total)}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="tnum font-extrabold text-[#A45D28]">{formatRiel(o.total)}</span>
                     <button
                       type="button"
                       onClick={() => onViewReceipt(o)}
-                      className="rounded-xl bg-[var(--bg-surface)] p-1.5 cursor-pointer"
+                      className="rounded-lg bg-white p-1.5 text-[#5C4638] shadow-2xs cursor-pointer"
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteOrder(o.id)}
-                      className="rounded-xl bg-[var(--bg-surface)] p-1.5 text-rose-600 cursor-pointer"
+                      className="rounded-lg bg-white p-1.5 text-red-600 shadow-2xs cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
