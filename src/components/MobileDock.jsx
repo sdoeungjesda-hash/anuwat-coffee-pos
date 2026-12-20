@@ -61,7 +61,7 @@ export default function MobileDock({
       {/* Clean 5-Button Solo-Owner Bottom Dock (Zero duplicate icons) */}
       <nav
         aria-label="Mobile Navigation Dock"
-        className="pb-safe border-t border-[#55331F] bg-[#3B2113] px-2 pt-1.5 shadow-[0_-4px_20px_rgba(44,26,18,0.25)]"
+        className="pb-dock border-t border-[#55331F] bg-[#3B2113] px-2 pt-1 shadow-[0_-4px_20px_rgba(44,26,18,0.25)]"
       >
         {canSell ? (
           <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1">
@@ -69,7 +69,7 @@ export default function MobileDock({
             <button
               type="button"
               onClick={() => go('pos')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold transition cursor-pointer ${
                 activeTab === 'pos' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
@@ -81,7 +81,7 @@ export default function MobileDock({
             <button
               type="button"
               onClick={() => go('expenses')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold transition cursor-pointer ${
                 activeTab === 'expenses' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
@@ -94,13 +94,13 @@ export default function MobileDock({
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="relative -mt-4 flex h-13 w-13 flex-col items-center justify-center rounded-2xl bg-[#C87D44] text-white shadow-md ring-4 ring-[#3B2113] transition active:scale-95 cursor-pointer"
+                className="relative flex w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold text-[#CDB8A5] transition active:scale-95 cursor-pointer"
                 aria-label={t.cartShort}
               >
-                <ShoppingBag className="h-5 w-5 text-[#F7E5CE]" />
-                <span className="text-[9px] font-bold text-[#EBD9C8]">{t.cartShort}</span>
+                <ShoppingBag className="h-5 w-5" />
+                <span className="truncate">{t.cartShort}</span>
                 {cartCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white shadow-xs">
+                  <span className="absolute right-2 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white shadow-xs">
                     {cartCount}
                   </span>
                 )}
@@ -111,7 +111,7 @@ export default function MobileDock({
             <button
               type="button"
               onClick={() => go('reports')}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold transition cursor-pointer ${
                 activeTab === 'reports' ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >
@@ -123,7 +123,7 @@ export default function MobileDock({
             <button
               type="button"
               onClick={onOpenProfile}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold transition cursor-pointer ${
                 isMoreActive ? 'text-[#F5B36E]' : 'text-[#CDB8A5]'
               }`}
             >

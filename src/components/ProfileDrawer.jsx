@@ -110,7 +110,7 @@ export default function ProfileDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
           {/* Secondary Management Screens */}
           <div>
-            <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-[#8C7563]">
+            <p className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-[#8C7563]">
               {t.navigationLabel}
             </p>
             <div className="space-y-1">
@@ -122,15 +122,15 @@ export default function ProfileDrawer({
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectTab(item.id)}
-                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition cursor-pointer ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm font-bold transition cursor-pointer ${
                       isActive
                         ? 'bg-[#FDF2E9] text-[#A45D28]'
                         : 'text-[#3B2113] hover:bg-[#FAF6F1]'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5">
+                    <span className="flex items-center gap-3">
                       <Icon
-                        className={`h-4 w-4 ${isActive ? 'text-[#C87D44]' : 'text-[#7A6252]'}`}
+                        className={`h-5 w-5 ${isActive ? 'text-[#C87D44]' : 'text-[#7A6252]'}`}
                       />
                       <span>{item.label}</span>
                     </span>
@@ -144,7 +144,7 @@ export default function ProfileDrawer({
                           {item.badge}
                         </span>
                       )}
-                      <ChevronRight className="h-3.5 w-3.5 text-[#B59F8A]" />
+                      <ChevronRight className="h-4 w-4 text-[#B59F8A]" />
                     </span>
                   </button>
                 );
@@ -154,7 +154,7 @@ export default function ProfileDrawer({
 
           {/* Preferences */}
           <div className="space-y-3 border-t border-[#EFE6DC] pt-4">
-            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#8C7563]">
+            <p className="px-1 text-xs font-bold uppercase tracking-wider text-[#8C7563]">
               {t.preferencesLabel}
             </p>
 
@@ -166,7 +166,7 @@ export default function ProfileDrawer({
                   setLang('km');
                   localStorage.setItem('anuwat_lang', 'km');
                 }}
-                className={`rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-lg py-2.5 text-sm font-bold transition cursor-pointer ${
                   lang === 'km'
                     ? 'bg-[#3B2113] text-white shadow-xs'
                     : 'text-[#5C4638] hover:text-[#2C1A12]'
@@ -180,7 +180,7 @@ export default function ProfileDrawer({
                   setLang('en');
                   localStorage.setItem('anuwat_lang', 'en');
                 }}
-                className={`rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
+                className={`rounded-lg py-2.5 text-sm font-bold transition cursor-pointer ${
                   lang === 'en'
                     ? 'bg-[#3B2113] text-white shadow-xs'
                     : 'text-[#5C4638] hover:text-[#2C1A12]'
@@ -195,9 +195,9 @@ export default function ProfileDrawer({
               type="button"
               onClick={onAppUpdate}
               disabled={isUpdating}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C87D44] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#B26A34] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C87D44] px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#B26A34] cursor-pointer"
             >
-              <RefreshCw className={`h-4 w-4 ${isUpdating ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-5 w-5 ${isUpdating ? 'animate-spin' : ''}`} />
               <span>{isUpdating ? t.updating : t.syncAndUpdateFull}</span>
             </button>
 
@@ -210,11 +210,11 @@ export default function ProfileDrawer({
                     setPhonePreview(false);
                     onClose();
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-bold cursor-pointer ${
                     !phonePreview ? 'bg-white text-[#2C1A12] shadow-xs' : 'text-[#7A6252]'
                   }`}
                 >
-                  <Monitor className="h-3.5 w-3.5" />
+                  <Monitor className="h-4 w-4" />
                   <span>{t.desktop}</span>
                 </button>
                 <button
@@ -223,11 +223,11 @@ export default function ProfileDrawer({
                     setPhonePreview(true);
                     onClose();
                   }}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-bold cursor-pointer ${
                     phonePreview ? 'bg-white text-[#2C1A12] shadow-xs' : 'text-[#7A6252]'
                   }`}
                 >
-                  <Smartphone className="h-3.5 w-3.5" />
+                  <Smartphone className="h-4 w-4" />
                   <span>{t.phone}</span>
                 </button>
               </div>
