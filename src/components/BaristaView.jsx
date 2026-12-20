@@ -10,6 +10,7 @@ import {
   Tv,
 } from 'lucide-react';
 import { formatDateTime } from '../utils/format';
+import { useT } from '../utils/i18n';
 
 const ORDER_TYPE_LABEL = {
   takeaway: 'ខ្ចប់',
@@ -48,7 +49,8 @@ function formatWaitDuration(isoDate, nowMs) {
   };
 }
 
-export default function BaristaView({ orders, onUpdateStatus }) {
+export default function BaristaView({ orders, lang = 'km', onUpdateStatus }) {
+  const t = useT(lang);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [queueTvMode, setQueueTvMode] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -230,10 +232,8 @@ export default function BaristaView({ orders, onUpdateStatus }) {
     <div className="mx-auto max-w-[1500px] space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
         <div>
-          <h2 className="text-lg font-bold text-[#2C1A12]">អេក្រង់អ្នកឆុង (Barista KDS Pro)</h2>
-          <p className="text-xs text-[#7A6252]">
-            តាមដានកុម្ម៉ង់ថ្មីៗ ជាមួយសំឡេងរោទិ៍ និងនាឡិការាប់ម៉ោងរង់ចាំ
-          </p>
+          <h2 className="text-lg font-bold text-[#2C1A12]">{t.kdsTitle}</h2>
+          <p className="text-xs text-[#7A6252]">{t.kdsSubtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +251,7 @@ export default function BaristaView({ orders, onUpdateStatus }) {
             }`}
           >
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            <span>{soundEnabled ? 'បើកសំឡេង' : 'បិទសំឡេង'}</span>
+            <span>{soundEnabled ? t.soundOn : t.soundOff}</span>
           </button>
 
           <button
@@ -260,7 +260,7 @@ export default function BaristaView({ orders, onUpdateStatus }) {
             className="flex items-center gap-1.5 rounded-xl bg-[#3B2113] px-3 py-2 text-xs font-bold text-white hover:bg-[#52301C] cursor-pointer"
           >
             <Tv className="h-4 w-4" />
-            <span>អេក្រង់ហៅភ្ញៀវ</span>
+            <span>{t.queueScreen}</span>
           </button>
         </div>
       </div>

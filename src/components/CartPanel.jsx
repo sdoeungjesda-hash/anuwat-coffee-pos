@@ -18,6 +18,7 @@ import {
   Split,
 } from 'lucide-react';
 import { formatRiel, formatUsd } from '../utils/format';
+import { useT } from '../utils/i18n';
 
 export default function CartPanel({
   cart,
@@ -25,6 +26,7 @@ export default function CartPanel({
   exchangeRate,
   loyaltyMap = {},
   loyaltyTarget = 10,
+  lang = 'km',
   onUpdateQty,
   onRemoveItem,
   onClearCart,
@@ -34,6 +36,7 @@ export default function CartPanel({
   onCheckout,
   onCloseMobile,
 }) {
+  const t = useT(lang);
   const [orderType, setOrderType] = useState('takeaway'); // 'takeaway' | 'dine_in' | 'delivery'
   const [tableLabel, setTableLabel] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -133,7 +136,7 @@ export default function CartPanel({
         <div className="flex items-center gap-2">
           <ShoppingBag className="h-5 w-5 text-[#A45D28]" />
           <h2 className="text-sm font-bold text-[#2C1A12]">
-            បញ្ជីកុម្ម៉ង់ ({cart.reduce((s, c) => s + c.qty, 0)})
+            {t.cartTitle} ({cart.reduce((s, c) => s + c.qty, 0)})
           </h2>
         </div>
 
@@ -227,24 +230,24 @@ export default function CartPanel({
       <div className="space-y-2 border-b border-[#EFE6DC] bg-[#FAF6F1]/50 px-3.5 py-2.5">
         <div className="grid grid-cols-3 gap-1.5">
           {[
-            { id: 'takeaway', label: 'ខ្ចប់', icon: ShoppingCart },
-            { id: 'dine_in', label: 'នៅហាង', icon: UtensilsCrossed },
-            { id: 'delivery', label: 'ដឹកជញ្ជូន', icon: Bike },
-          ].map((t) => {
-            const Icon = t.icon;
+            { id: 'takeaway', label: t.takeaway, icon: ShoppingCart },
+            { id: 'dine_in', label: t.dineIn, icon: UtensilsCrossed },
+            { id: 'delivery', label: t.delivery, icon: Bike },
+          ].map((ot) => {
+            const Icon = ot.icon;
             return (
               <button
-                key={t.id}
+                key={ot.id}
                 type="button"
-                onClick={() => setOrderType(t.id)}
+                onClick={() => setOrderType(ot.id)}
                 className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                  orderType === t.id
+                  orderType === ot.id
                     ? 'border-[#C87D44] bg-[#FDF2E9] text-[#A45D28]'
                     : 'border-[#E6DDD3] bg-white text-[#5C4638]'
                 }`}
               >
                 <Icon className="h-3 w-3" />
-                <span>{t.label}</span>
+                <span>{ot.label}</span>
               </button>
             );
           })}
@@ -255,7 +258,7 @@ export default function CartPanel({
             type="text"
             value={tableLabel}
             onChange={(e) => setTableLabel(e.target.value)}
-            placeholder={orderType === 'dine_in' ? 'លេខតុ (ឧ. តុ 03)' : 'ឈ្មោះភ្ញៀវ'}
+            placeholder={orderType === 'dine_in' ? t.tablePlaceholder : t.guestPlaceholder}
             className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
           />
           <input
@@ -265,7 +268,7 @@ export default function CartPanel({
               setCustomerPhone(e.target.value);
               setRedeemFreeCup(false);
             }}
-            placeholder="លេខទូរសព្ទសន្សំកែវ"
+            placeholder={t.phonePlaceholder}
             className="w-full rounded-lg border border-[#E2D6C8] bg-white px-2.5 py-1.5 text-xs focus:border-[#C87D44] focus:outline-none"
           />
         </div>
@@ -296,7 +299,7 @@ export default function CartPanel({
         {cart.length === 0 ? (
           <div className="flex h-36 flex-col items-center justify-center text-center text-[#9A8473]">
             <ShoppingBag className="mb-2 h-8 w-8 opacity-40" />
-            <p className="text-xs font-medium">មិនទាន់មានភេសជ្ជៈក្នុងកន្ត្រកទេ</p>
+            <p className="text-xs font-medium">{t.cartEmpty}</p>
           </div>
         ) : (
           cart.map((entry) => (
@@ -360,7 +363,7 @@ export default function CartPanel({
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1 text-xs font-semibold text-[#5C4638]">
             <Percent className="h-3.5 w-3.5" />
-            បញ្ចុះតម្លៃ
+            {t.discount}
           </span>
           <div className="flex items-center gap-1">
             <input
@@ -382,7 +385,7 @@ export default function CartPanel({
         </div>
 
         <div className="flex items-baseline justify-between border-t border-dashed border-[#DFD2C3] pt-2">
-          <span className="text-sm font-bold text-[#2C1A12]">សរុបត្រូវបង់</span>
+          <span className="text-sm font-bold text-[#2C1A12]">{t.totalPay}</span>
           <div className="text-right">
             <div className="text-lg font-extrabold text-[#A45D28]">{formatRiel(total)}</div>
             <div className="text-[11px] font-semibold text-[#7A6252]">≈ ${totalUsd.toFixed(2)}</div>
@@ -400,7 +403,7 @@ export default function CartPanel({
             }`}
           >
             <Banknote className="h-3.5 w-3.5" />
-            <span>សាច់ប្រាក់</span>
+            <span>{t.cash}</span>
           </button>
           <button
             type="button"
@@ -412,7 +415,7 @@ export default function CartPanel({
             }`}
           >
             <QrCode className="h-3.5 w-3.5" />
-            <span>KHQR</span>
+            <span>{t.khqr}</span>
           </button>
           <button
             type="button"
@@ -424,7 +427,7 @@ export default function CartPanel({
             }`}
           >
             <Split className="h-3.5 w-3.5" />
-            <span>បង់បំបែក</span>
+            <span>{t.split}</span>
           </button>
         </div>
 
@@ -533,7 +536,7 @@ export default function CartPanel({
           className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#C87D44] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#B26A34] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <Receipt className="h-4 w-4" />
-          <span>ទូទាត់ប្រាក់ & ចេញវិក្កយបត្រ</span>
+          <span>{t.checkoutBtn}</span>
         </button>
       </div>
     </aside>

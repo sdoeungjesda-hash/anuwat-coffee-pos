@@ -8,6 +8,7 @@ import {
 } from './data/menuData';
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
 import { posApi, readCache, getPendingSyncQueue } from './services/api';
+import { useT } from './utils/i18n';
 import Navbar from './components/Navbar';
 import PinLoginModal from './components/PinLoginModal';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
@@ -36,6 +37,9 @@ export default function App() {
   });
 
   const cached = useMemo(() => readCache(), []);
+  const [lang, setLang] = useState(() => localStorage.getItem('anuwat_lang') || 'km');
+  const t = useT(lang);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncQueue().length);
 
@@ -105,6 +109,25 @@ export default function App() {
     }, 4000);
     return () => clearInterval(timer);
   }, []);
+
+  const handleToggleLang = () => {
+    setLang((prev) => {
+      const next = prev === 'km' ? 'en' : 'km';
+      localStorage.setItem('anuwat_lang', next);
+      return next;
+    });
+  };
+
+  const handleAppUpdate = async () => {
+    setIsUpdating(true);
+    try {
+      await posApi.flushQueue();
+      await loadBootstrap();
+    } finally {
+      setIsUpdating(false);
+      window.location.reload();
+    }
+  };
 
   const handleLogin = (staff) => {
     setCurrentStaff(staff);
@@ -315,7 +338,14 @@ export default function App() {
   };
 
   if (!currentStaff) {
-    return <PinLoginModal settings={settings} onLogin={handleLogin} />;
+    return (
+      <PinLoginModal
+        settings={settings}
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        onLogin={handleLogin}
+      />
+    );
   }
 
   return (
@@ -330,6 +360,10 @@ export default function App() {
         onLogout={handleLogout}
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
+        isUpdating={isUpdating}
+        onAppUpdate={handleAppUpdate}
+        lang={lang}
+        onToggleLang={handleToggleLang}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
         hideViewToggle={isIframePhonePreview}
@@ -361,7 +395,7 @@ export default function App() {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="ស្វែងរកឈ្មោះភេសជ្ជៈ (ឧ. កាហ្វេ, ម៉ាឆា, ផាសិន...)"
+                      placeholder={t.searchPlaceholder}
                       className="w-full rounded-xl border border-[#E2D6C8] bg-[#FAF6F1] py-2.5 pl-10 pr-4 text-sm focus:border-[#C87D44] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -416,7 +450,7 @@ export default function App() {
                           </button>
                         ) : (
                           <span className="absolute inset-x-2 top-2 rounded-full bg-red-600/90 py-0.5 text-center text-[10px] font-bold text-white">
-                            អស់ស្តុក
+                            {t.outOfStock}
                           </span>
                         )}
                       </div>
@@ -445,6 +479,7 @@ export default function App() {
                   exchangeRate={settings.exchangeRate}
                   loyaltyMap={loyaltyMap}
                   loyaltyTarget={settings.loyaltyTargetCups || 10}
+                  lang={lang}
                   onUpdateQty={handleUpdateQty}
                   onRemoveItem={handleRemoveItem}
                   onClearCart={() => setCart([])}
@@ -474,8 +509,8 @@ export default function App() {
                     <div className="text-left">
                       <div className="text-xs font-bold">
                         {cart.length === 0
-                          ? 'កន្ត្រកទទេ'
-                          : `${cart.reduce((s, c) => s + c.qty, 0)} កែវក្នុងកន្ត្រក`}
+                          ? t.emptyCartShort
+                          : `${cart.reduce((s, c) => s + c.qty, 0)} ${t.cupsInCart}`}
                       </div>
                       <div className="text-[11px] text-[#EBD9C8]">
                         {formatRiel(cart.reduce((s, c) => s + c.unitPrice * c.qty, 0))}
@@ -483,7 +518,7 @@ export default function App() {
                     </div>
                   </div>
                   <span className="rounded-lg bg-[#C87D44] px-3 py-1.5 text-xs font-bold">
-                    មើលកន្ត្រក & គិតលុយ
+                    {t.viewCartPay}
                   </span>
                 </button>
               </div>
@@ -498,6 +533,7 @@ export default function App() {
                       exchangeRate={settings.exchangeRate}
                       loyaltyMap={loyaltyMap}
                       loyaltyTarget={settings.loyaltyTargetCups || 10}
+                      lang={lang}
                       onUpdateQty={handleUpdateQty}
                       onRemoveItem={handleRemoveItem}
                       onClearCart={() => setCart([])}
@@ -514,7 +550,7 @@ export default function App() {
           )}
 
           {activeTab === 'barista' && (
-            <BaristaView orders={orders} onUpdateStatus={handleUpdateOrderStatus} />
+            <BaristaView orders={orders} lang={lang} onUpdateStatus={handleUpdateOrderStatus} />
           )}
 
           {activeTab === 'shift' && (
@@ -561,6 +597,7 @@ export default function App() {
             <DrinkCustomizeModal
               item={customizingItem}
               exchangeRate={settings.exchangeRate}
+              lang={lang}
               onClose={() => setCustomizingItem(null)}
               onAdd={handleAddToCart}
             />

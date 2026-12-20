@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Delete, Lock, UserCheck } from 'lucide-react';
+import { Delete, Lock, UserCheck, Languages } from 'lucide-react';
+import { useT } from '../utils/i18n';
 
 export const STAFF_ACCOUNTS = [
   { pin: '1111', name: 'អ្នកគិតលុយ (Cashier)', role: 'cashier', defaultTab: 'pos' },
@@ -7,7 +8,8 @@ export const STAFF_ACCOUNTS = [
   { pin: '9999', name: 'ម្ចាស់ហាង (Manager)', role: 'manager', defaultTab: 'pos' },
 ];
 
-export default function PinLoginModal({ settings, onLogin }) {
+export default function PinLoginModal({ settings, lang = 'km', onToggleLang, onLogin }) {
+  const t = useT(lang);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
 
@@ -21,7 +23,7 @@ export default function PinLoginModal({ settings, onLogin }) {
       if (match) {
         onLogin(match);
       } else {
-        setError('លេខ PIN មិនត្រឹមត្រូវទេ!');
+        setError(t.wrongPin);
         setTimeout(() => setPin(''), 450);
       }
     }
@@ -34,7 +36,17 @@ export default function PinLoginModal({ settings, onLogin }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#3B2113] via-[#512F1C] to-[#2C180D] p-4">
-      <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white/95 p-6 shadow-2xl backdrop-blur-md">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white/95 p-6 shadow-2xl backdrop-blur-md">
+        {onToggleLang && (
+          <button
+            type="button"
+            onClick={onToggleLang}
+            className="absolute right-4 top-4 flex items-center gap-1 rounded-xl bg-[#FAF6F1] px-2.5 py-1.5 text-xs font-bold text-[#3B2113] hover:bg-[#EFE6DC] cursor-pointer"
+          >
+            <Languages className="h-3.5 w-3.5" />
+            <span>{lang === 'km' ? 'EN' : 'ខ្មែរ'}</span>
+          </button>
+        )}
         {/* Brand */}
         <div className="mb-5 text-center">
           <img
@@ -63,7 +75,7 @@ export default function PinLoginModal({ settings, onLogin }) {
         </div>
 
         <div className="mb-4 h-5 text-center text-xs font-semibold text-red-600">
-          {error || <span className="text-[#7A6252]">សូមបញ្ចូលលេខ PIN ៤ ខ្ទង់</span>}
+          {error || <span className="text-[#7A6252]">{t.enterPin}</span>}
         </div>
 
         {/* Keypad */}
@@ -100,7 +112,7 @@ export default function PinLoginModal({ settings, onLogin }) {
         {/* Quick Demo Role Buttons */}
         <div className="mt-5 border-t border-[#EFE6DC] pt-4">
           <p className="mb-2 text-center text-[11px] font-semibold text-[#7A6252]">
-            ចូលតេស្ដរហ័ស (Demo PIN):
+            {t.demoPin}
           </p>
           <div className="grid grid-cols-3 gap-1.5">
             {STAFF_ACCOUNTS.map((acc) => (

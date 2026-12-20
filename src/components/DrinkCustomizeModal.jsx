@@ -8,8 +8,10 @@ import {
   TOPPING_OPTIONS,
 } from '../data/menuData';
 import { formatRiel, formatUsd } from '../utils/format';
+import { useT } from '../utils/i18n';
 
-export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd }) {
+export default function DrinkCustomizeModal({ item, exchangeRate, lang = 'km', onClose, onAdd }) {
+  const t = useT(lang);
   const [size, setSize] = useState('M');
   const [serving, setServing] = useState('iced');
   const [sweetness, setSweetness] = useState('100');
@@ -260,7 +262,7 @@ export default function DrinkCustomizeModal({ item, exchangeRate, onClose, onAdd
             onClick={handleConfirm}
             className="flex items-center gap-2 rounded-xl bg-[#C87D44] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#B26A34] cursor-pointer"
           >
-            <span>បន្ថែមចូលកន្ត្រក</span>
+            <span>{t.addToCart}</span>
             <span>•</span>
             <span>{formatRiel(totalPrice)}</span>
           </button>
