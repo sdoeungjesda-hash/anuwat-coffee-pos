@@ -1,86 +1,73 @@
 import React from 'react';
-import {
-  Store,
-  Wallet,
-  BarChart3,
-  Coffee,
-  Settings,
-  ChefHat,
-  PackageCheck,
-  Wifi,
-  WifiOff,
-  Menu,
-} from 'lucide-react';
-import { useT } from '../utils/i18n';
+import { Home, BarChart3, Coffee, Users, Settings, Wifi, WifiOff } from 'lucide-react';
+import { hapticLight } from '../utils/haptics';
 
 export default function Navbar({
   activeTab,
   setActiveTab,
   settings,
-  pendingBaristaCount,
-  lowStockCount,
-  currentStaff,
+  cartCount = 0,
+  lowStockCount = 0,
   isOnline = true,
   pendingSyncCount = 0,
   lang = 'km',
+  onOpenPosModal,
   onOpenProfile,
-  phonePreview,
-  setPhonePreview,
+  onHeaderScrollTop,
 }) {
-  const t = useT(lang);
-
-  const allTabs = [
-    { id: 'pos', label: t.pos, icon: Store, roles: ['cashier', 'manager'] },
-    { id: 'expenses', label: t.expensesShort, icon: Wallet, roles: ['cashier', 'manager'] },
-    { id: 'reports', label: t.reports, icon: BarChart3, roles: ['cashier', 'manager'] },
-    {
-      id: 'shift',
-      label: t.shift,
-      icon: PackageCheck,
-      badge: lowStockCount,
-      badgeAlert: lowStockCount > 0,
-      roles: ['cashier', 'manager'],
-    },
-    {
-      id: 'barista',
-      label: t.barista,
-      icon: ChefHat,
-      badge: pendingBaristaCount,
-      roles: ['cashier', 'barista', 'manager'],
-    },
-    { id: 'admin', label: t.admin, icon: Coffee, roles: ['manager'] },
-    { id: 'settings', label: t.settings, icon: Settings, roles: ['manager'] },
+  const desktopTabs = [
+    { id: 'home', label: lang === 'en' ? 'Home' : 'ទំព័រដើម', icon: Home },
+    { id: 'analytics', label: lang === 'en' ? 'Analytics' : 'វិភាគ', icon: BarChart3 },
+    { id: 'inventory', label: lang === 'en' ? 'Stock & VIP' : 'ស្តុក & ភ្ញៀវ', icon: Users, badge: lowStockCount },
+    { id: 'settings', label: lang === 'en' ? 'Settings' : 'កំណត់', icon: Settings },
   ];
 
-  const tabs = allTabs.filter((tab) => !currentStaff || tab.roles.includes(currentStaff.role));
-  const activeTabObj = allTabs.find((tab) => tab.id === activeTab);
+  const activeLabel =
+    desktopTabs.find((t) => t.id === activeTab)?.label ||
+    (activeTab === 'barista' ? 'អ្នកឆុង KDS' : activeTab === 'admin' ? 'ម៉ឺនុយភេសជ្ជៈ' : 'ទំព័រដើម');
 
   return (
-    <header className="pt-safe sticky top-0 z-30 bg-[#3B2113] text-white shadow-md">
-      <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-4">
-        {/* Left: Crisp Avatar Logo + Shop Name */}
-        <div className="flex min-w-0 items-center gap-2.5">
+    <header
+      onClick={onHeaderScrollTop}
+      className="no-print modal-header-safe sticky top-0 z-30 border-b border-[var(--border-subtle)] px-3 shadow-2xs"
+      style={{
+        backgroundColor: 'var(--header-bg)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+      }}
+    >
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2">
+        {/* Left: Avatar (tap to open Profile Drawer) + Shop Title */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            hapticLight();
+            onOpenProfile();
+          }}
+          className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
+        >
           <img
             src="/images/logo-avatar.png"
             alt="Logo"
-            className="h-9 w-9 shrink-0 rounded-full border border-[#C87D44] bg-black object-cover sm:h-10 sm:w-10"
+            className="border-accent h-9 w-9 shrink-0 rounded-full border-2 bg-black object-cover"
           />
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-extrabold leading-tight text-[#F7E5CE] sm:text-base">
+            <h1 className="truncate text-sm font-extrabold leading-tight">
               {lang === 'en' ? settings.shopNameEn : settings.shopNameKh}
             </h1>
-            <p className="truncate text-[11px] font-medium text-[#D8B899]">
-              <span className="lg:hidden">{activeTabObj?.label || t.pos}</span>
-              <span className="hidden lg:inline">
-                {currentStaff ? currentStaff.name : settings.shopNameEn}
-              </span>
+            <p className="card-subtitle truncate text-[11px] font-medium text-[var(--text-secondary)]">
+              {activeLabel}
             </p>
           </div>
-        </div>
+        </button>
 
-        {/* Center: Desktop Horizontal Tabs */}
-        <nav className="hidden items-center gap-1 lg:flex">
-          {tabs.map((tab) => {
+        {/* Center: Desktop Tabs */}
+        <nav
+          className="hidden items-center gap-1 lg:flex"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {desktopTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -88,40 +75,52 @@ export default function Navbar({
                 key={tab.id}
                 type="button"
                 onClick={() => {
+                  hapticLight();
                   setActiveTab(tab.id);
-                  if (phonePreview && setPhonePreview) setPhonePreview(false);
                 }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   isActive
-                    ? 'bg-[#C87D44] text-white shadow-xs'
-                    : 'text-[#EBD9C8] hover:bg-white/10'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
-                {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      tab.badgeAlert ? 'bg-red-500 text-white' : 'bg-white/20 text-white'
-                    }`}
-                  >
+                {tab.badge > 0 && (
+                  <span className="tnum rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] text-white">
                     {tab.badge}
                   </span>
                 )}
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              hapticLight();
+              onOpenPosModal();
+            }}
+            className="bg-accent ml-1 flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+          >
+            <Coffee className="h-4 w-4" />
+            <span>{lang === 'en' ? 'POS Order' : 'លក់ / POS'}</span>
+            {cartCount > 0 && (
+              <span className="tnum rounded-full bg-white/25 px-1.5 py-0.5 text-[10px]">
+                {cartCount}
+              </span>
+            )}
+          </button>
         </nav>
 
-        {/* Right: Clean Connection Pill (Mobile has NO duplicate menu/lang/update icons!) */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: Single Clean Online / Sync Pill */}
+        <div className="flex shrink-0 items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <span
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${
               !isOnline
-                ? 'bg-red-500/25 text-red-200'
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                 : pendingSyncCount > 0
-                ? 'bg-amber-500/25 text-amber-200'
-                : 'bg-emerald-500/20 text-emerald-200'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
             }`}
           >
             {!isOnline ? <WifiOff className="h-3.5 w-3.5" /> : <Wifi className="h-3.5 w-3.5" />}
@@ -129,16 +128,6 @@ export default function Navbar({
               {!isOnline ? 'Offline' : pendingSyncCount > 0 ? `Sync (${pendingSyncCount})` : 'Online'}
             </span>
           </span>
-
-          {/* Profile Drawer trigger — Desktop only (Mobile already has it in Bottom Dock) */}
-          <button
-            type="button"
-            onClick={onOpenProfile}
-            aria-label={t.profileMenuTitle}
-            className="hidden h-9 items-center gap-1.5 rounded-xl bg-white/15 px-3 text-xs font-bold text-[#F7E5CE] hover:bg-white/25 lg:flex cursor-pointer"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
         </div>
       </div>
     </header>

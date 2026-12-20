@@ -1,11 +1,75 @@
 @import "tailwindcss";
 
+:root {
+  --app-font-size: 15.5px;
+  --accent: #C87D44;
+  --accent-strong: #A45D28;
+  --accent-soft: rgba(200, 125, 68, 0.14);
+
+  /* Crisp Light Mode defaults */
+  --bg-page: #F5F2EE;
+  --bg-surface: #FFFFFF;
+  --bg-surface-2: #FAF6F1;
+  --bg-popup: #FFFFFF;
+  --border-subtle: rgba(44, 26, 18, 0.09);
+  --text-primary: #1E140E;
+  --text-secondary: #6E5849;
+  --text-muted: #937E6E;
+  --header-bg: rgba(255, 255, 255, 0.94);
+  --dock-bg: rgba(255, 255, 255, 0.94);
+  --scrim-bg: rgba(15, 23, 42, 0.06);
+  --card-shadow: 0 4px 20px rgba(44, 26, 18, 0.05);
+}
+
+html.dark {
+  --bg-page: #070D18;
+  --bg-surface: #0F1B2E;
+  --bg-surface-2: #15243C;
+  --bg-popup: #132138;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --header-bg: rgba(7, 13, 24, 0.92);
+  --dock-bg: rgba(15, 27, 46, 0.92);
+  --scrim-bg: rgba(2, 6, 23, 0.52);
+  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+html[data-accent="coffee"] {
+  --accent: #C87D44;
+  --accent-strong: #A45D28;
+  --accent-soft: rgba(200, 125, 68, 0.16);
+}
+html[data-accent="orange"] {
+  --accent: #EA580C;
+  --accent-strong: #C2410C;
+  --accent-soft: rgba(234, 88, 12, 0.16);
+}
+html[data-accent="gold"] {
+  --accent: #D97706;
+  --accent-strong: #B45309;
+  --accent-soft: rgba(217, 119, 6, 0.16);
+}
+html[data-accent="emerald"] {
+  --accent: #059669;
+  --accent-strong: #047857;
+  --accent-soft: rgba(5, 150, 105, 0.16);
+}
+
 @layer base {
-  html,
+  html {
+    font-size: var(--app-font-size);
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
-    background-color: #FAF6F1;
-    color: #2C1A12;
+    font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    line-height: 1.55;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
@@ -15,28 +79,97 @@
   }
 }
 
-.pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
+/* Tabular numbers in SF Mono for exact column alignment */
+.tnum {
+  font-family: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Safe Area Header across Home, Drawer & all Modals */
+.modal-header-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 12px);
+  padding-bottom: 8px;
 }
 
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-/* Custom subtle scrollbars */
+/* Bottom clearance so Floating Dock never covers last card */
+.main-dock-safe-bottom {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .main-dock-safe-bottom {
+    padding-bottom: 24px;
+  }
+}
+
+/* Glassmorphism Cards (exact dark & crisp light support) */
+.ios-glass-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+}
+
+/* Crisp Popup Menu: solid #FFFFFF in Light Mode, NO nested backdrop-filter */
+.crisp-popup {
+  background-color: var(--bg-popup);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+/* Soft scrim for modals & dropdowns */
+.ios-scrim {
+  background-color: var(--scrim-bg);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+}
+
+/* Floating Bottom Dock Blur Backdrop */
+.dock-blur-backdrop {
+  background: linear-gradient(
+    to top,
+    var(--bg-page) 45%,
+    color-mix(in srgb, var(--bg-page) 65%, transparent) 78%,
+    transparent 100%
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Hide Subtitles setting */
+html.hide-subtitles .card-subtitle {
+  display: none !important;
+}
+
+/* Accent helpers */
+.bg-accent {
+  background-color: var(--accent);
+}
+.bg-accent-soft {
+  background-color: var(--accent-soft);
+}
+.text-accent {
+  color: var(--accent);
+}
+.border-accent {
+  border-color: var(--accent);
+}
+
+/* Subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D6C7B8;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #B59F8A;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -47,16 +180,23 @@
   scrollbar-width: none;
 }
 
-/* Thermal receipt print styles */
+/* Receipt & PDF Report print styles */
 @media print {
-  body * {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body.printing-receipt * {
     visibility: hidden !important;
   }
-  #printable-receipt,
-  #printable-receipt * {
+  body.printing-receipt #printable-receipt,
+  body.printing-receipt #printable-receipt * {
     visibility: visible !important;
   }
-  #printable-receipt {
+  body.printing-receipt #printable-receipt {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
