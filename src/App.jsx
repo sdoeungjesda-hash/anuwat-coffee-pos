@@ -1,22 +1,27 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Sparkles, RefreshCw, ChevronLeft } from 'lucide-react';
+import { Sparkles, RefreshCw } from 'lucide-react';
 import { INITIAL_MENU_ITEMS, DEFAULT_SETTINGS } from './data/menuData';
-import { generateOrderNumber } from './utils/format';
+import { generateOrderNumber, isSameDay } from './utils/format';
 import { posApi, readCache, writeCache, getPendingSyncQueue } from './services/api';
-import { useEdgeSwipe, scrollContainerToTop } from './hooks/useEdgeSwipe';
 import {
   sendTelegramOrderNotification,
   sendTelegramExpenseNotification,
+  sendTelegramDailySummary,
 } from './utils/telegram';
-import Navbar from './components/Navbar';
 import BottomBar from './components/BottomBar';
-import PosMenuView from './components/PosMenuView';
-import ExpensesView from './components/ExpensesView';
+import HomeGridView from './components/HomeGridView';
+import SaleFlowView from './components/SaleFlowView';
+import {
+  PurchaseOrExpenseScreen,
+  InvoiceListScreen,
+  InventoryScreen,
+  CategoriesScreen,
+  CustomersScreen,
+} from './components/SubModulesView';
+import SubHeader from './components/SubHeader';
+import MenuAdminView from './components/MenuAdminView';
 import ReportsView from './components/ReportsView';
 import SettingsView from './components/SettingsView';
-import MenuAdminView from './components/MenuAdminView';
-import DrinkCustomizeModal from './components/DrinkCustomizeModal';
-import ReceiptModal from './components/ReceiptModal';
 import ToastBar from './components/ToastBar';
 
 const CURRENT_APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -25,15 +30,25 @@ export default function App() {
   const cached = useMemo(() => readCache(), []);
 
   const [lang, setLang] = useState(() => localStorage.getItem('anuwat_lang') || 'km');
-  const [activeTab, setActiveTab] = useState('menu'); // 'menu' | 'expenses' | 'reports' | 'settings' | 'admin'
-  const [customizingItem, setCustomizingItem] = useState(null);
-  const [activeReceipt, setActiveReceipt] = useState(null);
+  // Top-level 3 tabs matching reference video: 'home' | 'reports' | 'settings'
+  const [activeTab, setActiveTab] = useState('home');
+  // Sub-module opened from Home Grid: null | 'sale' | 'purchase' | 'expense' | 'invoices' | 'inventory' | 'categories' | 'products' | 'customers'
+  const [subModule, setSubModule] = useState(null);
+  const [viewingInvoice, setViewingInvoice] = useState(null);
 
   const [menuItems, setMenuItems] = useState(() => cached?.menuItems || INITIAL_MENU_ITEMS);
   const [orders, setOrders] = useState(() => cached?.orders || []);
   const [expenses, setExpenses] = useState(() => cached?.expenses || []);
+  const [ingredients, setIngredients] = useState(() => cached?.ingredients || []);
   const [settings, setSettings] = useState(() => cached?.settings || DEFAULT_SETTINGS);
-  const [cart, setCart] = useState([]);
+  const [customers, setCustomers] = useState(() => {
+    try {
+      const raw = localStorage.getItem('anuwat_customers_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncQueue().length);
@@ -60,6 +75,7 @@ export default function App() {
       if (Array.isArray(data.menuItems) && data.menuItems.length > 0) setMenuItems(data.menuItems);
       if (Array.isArray(data.orders)) setOrders(data.orders);
       if (Array.isArray(data.expenses)) setExpenses(data.expenses);
+      if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
       if (data.settings) {
         setSettings({
           ...DEFAULT_SETTINGS,
@@ -116,15 +132,6 @@ export default function App() {
     };
   }, []);
 
-  useEdgeSwipe({
-    onSwipeRight: () => {
-      if (customizingItem) setCustomizingItem(null);
-      else if (activeReceipt) setActiveReceipt(null);
-      else if (activeTab === 'admin') setActiveTab('settings');
-      else if (activeTab !== 'menu') setActiveTab('menu');
-    },
-  });
-
   const handleAppUpdate = async () => {
     setIsUpdating(true);
     try {
@@ -134,55 +141,6 @@ export default function App() {
       setIsUpdating(false);
       window.location.replace(`${window.location.pathname}?v=${Date.now()}`);
     }
-  };
-
-  const handleAddToCart = ({ item, qty, sweetness = '100%', ice = 'ទឹកកកធម្មតា', toppings = [], unitPrice }) => {
-    const toppingKey = toppings.map((t) => t.id).sort().join(',');
-    const signature = `${item.id}|${sweetness}|${ice}|${toppingKey}`;
-    setCart((prev) => {
-      const existing = prev.find((c) => c.signature === signature);
-      if (existing) {
-        return prev.map((c) => (c.signature === signature ? { ...c, qty: c.qty + qty } : c));
-      }
-      return [
-        ...prev,
-        {
-          cartId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          signature,
-          item,
-          qty,
-          sweetness,
-          ice,
-          toppings,
-          unitPrice,
-        },
-      ];
-    });
-  };
-
-  const handleQuickAdd = (e, item) => {
-    if (e?.stopPropagation) e.stopPropagation();
-    if (!item.available) return;
-    handleAddToCart({
-      item,
-      qty: 1,
-      sweetness: '100%',
-      ice: 'ទឹកកកធម្មតា',
-      toppings: [],
-      unitPrice: item.price,
-    });
-  };
-
-  const handleUpdateQty = (cartId, delta) => {
-    setCart((prev) =>
-      prev
-        .map((c) => (c.cartId === cartId ? { ...c, qty: c.qty + delta } : c))
-        .filter((c) => c.qty > 0)
-    );
-  };
-
-  const handleRemoveItem = (cartId) => {
-    setCart((prev) => prev.filter((c) => c.cartId !== cartId));
   };
 
   const handleSubmitOrder = async (checkoutData) => {
@@ -203,45 +161,43 @@ export default function App() {
       writeCache({ orders: next });
       return next;
     });
-    setCart([]);
-    setActiveReceipt(payload);
-    showToast('✅ រក្សាទុកការលក់ជោគជ័យ');
 
     sendTelegramOrderNotification(payload, settings);
 
-    posApi.createOrder(payload).then(() => {
+    posApi.createOrder(payload).then((data) => {
       setPendingSyncCount(getPendingSyncQueue().length);
+      if (data && Array.isArray(data.ingredients)) setIngredients(data.ingredients);
     });
 
     return payload;
   };
 
-  const handleAddExpense = async (expenseData) => {
-    const newExpense = {
+  const handleAddRecord = async (recordData) => {
+    const newRec = {
       id: `exp-${Date.now()}`,
       date: new Date().toISOString().slice(0, 10),
       staffName: 'Owner',
       createdAt: new Date().toISOString(),
-      ...expenseData,
+      ...recordData,
     };
     setExpenses((prev) => {
-      const next = [newExpense, ...prev];
+      const next = [newRec, ...prev];
       writeCache({ expenses: next });
       return next;
     });
-    showToast('✅ បានកត់ត្រាចំណាយ');
-    sendTelegramExpenseNotification(newExpense, settings);
-    await posApi.addExpense(newExpense);
+    showToast('✅ បានរក្សាទុកជោគជ័យ');
+    sendTelegramExpenseNotification(newRec, settings);
+    await posApi.addExpense(newRec);
     setPendingSyncCount(getPendingSyncQueue().length);
   };
 
-  const handleDeleteExpense = async (id) => {
+  const handleDeleteRecord = async (id) => {
     setExpenses((prev) => {
       const next = prev.filter((e) => e.id !== id);
       writeCache({ expenses: next });
       return next;
     });
-    showToast('✓ បានលុបចំណាយ');
+    showToast('✓ បានលុប');
     await posApi.deleteExpense(id);
   };
 
@@ -255,28 +211,201 @@ export default function App() {
     await posApi.deleteOrder(orderId);
   };
 
-  const cartCount = useMemo(() => cart.reduce((s, c) => s + c.qty, 0), [cart]);
+  const handleUpdateIngredient = async (id, patch) => {
+    const updated = await posApi.updateIngredient(id, patch);
+    if (Array.isArray(updated)) setIngredients(updated);
+    else {
+      setIngredients((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+    }
+    showToast('✅ បានបន្ថែមស្តុក');
+  };
+
+  const handleSendTelegramToday = async () => {
+    const now = new Date();
+    const todayOrders = orders.filter((o) => isSameDay(o.createdAt, now));
+    const todayExp = expenses.filter((e) => isSameDay(e.createdAt || e.date, now));
+    const totalRevenue = todayOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const totalCups = todayOrders.reduce(
+      (s, o) => s + (o.items || []).reduce((cs, i) => cs + (i.qty || 1), 0),
+      0
+    );
+    const cashSales = todayOrders
+      .filter((o) => o.paymentMethod !== 'khqr')
+      .reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const khqrSales = totalRevenue - cashSales;
+    const totalExpenses = todayExp.reduce((s, e) => s + (Number(e.amountRiel) || 0), 0);
+
+    const res = await sendTelegramDailySummary(
+      {
+        periodLabel: 'ថ្ងៃនេះ',
+        orderCount: todayOrders.length,
+        totalCups,
+        totalRevenue,
+        cashSales,
+        khqrSales,
+        totalExpenses,
+        cashExpenses: totalExpenses,
+        khqrExpenses: 0,
+      },
+      settings
+    );
+    showToast(res?.ok ? '✅ បានផ្ញើបិទបញ្ជីចូល Telegram' : '⚠️ ផ្ញើមិនបានសម្រេច');
+  };
+
+  const ordersTodayCount = useMemo(
+    () => orders.filter((o) => isSameDay(o.createdAt, new Date())).length,
+    [orders]
+  );
+  const lowStockCount = useMemo(
+    () => ingredients.filter((i) => i.stock <= i.minStock).length,
+    [ingredients]
+  );
+
+  // Full-screen Sub-Modules hide the main 3-tab BottomBar, just like the reference video!
+  if (subModule === 'sale' || viewingInvoice) {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <SaleFlowView
+          menuItems={menuItems}
+          customers={customers}
+          settings={settings}
+          initialInvoice={viewingInvoice}
+          onBackHome={() => {
+            if (viewingInvoice) setViewingInvoice(null);
+            else setSubModule(null);
+          }}
+          onSubmitOrder={handleSubmitOrder}
+        />
+      </>
+    );
+  }
+
+  if (subModule === 'purchase' || subModule === 'expense') {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <PurchaseOrExpenseScreen
+          mode={subModule}
+          expenses={expenses}
+          settings={settings}
+          onBack={() => setSubModule(null)}
+          onAddRecord={handleAddRecord}
+          onDeleteRecord={handleDeleteRecord}
+        />
+      </>
+    );
+  }
+
+  if (subModule === 'invoices') {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <InvoiceListScreen
+          orders={orders}
+          settings={settings}
+          onBack={() => setSubModule(null)}
+          onOpenInvoice={(inv) => setViewingInvoice(inv)}
+          onDeleteOrder={handleDeleteOrder}
+        />
+      </>
+    );
+  }
+
+  if (subModule === 'inventory') {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <InventoryScreen
+          ingredients={ingredients}
+          onBack={() => setSubModule(null)}
+          onUpdateIngredient={handleUpdateIngredient}
+        />
+      </>
+    );
+  }
+
+  if (subModule === 'categories') {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <CategoriesScreen
+          menuItems={menuItems}
+          onBack={() => setSubModule(null)}
+          onOpenProducts={() => setSubModule('products')}
+        />
+      </>
+    );
+  }
+
+  if (subModule === 'products') {
+    return (
+      <div className="min-h-dvh bg-[#F3F4F6]">
+        <ToastBar message={toastMsg} />
+        <SubHeader title="2. Products (មុខភេសជ្ជៈ)" onBack={() => setSubModule(null)} />
+        <MenuAdminView
+          menuItems={menuItems}
+          onAddItem={async (item) => {
+            const updated = await posApi.addMenuItem(item);
+            if (Array.isArray(updated)) setMenuItems(updated);
+            showToast('✅ បានបន្ថែមមុខទំនិញ');
+          }}
+          onUpdateItem={async (id, patch) => {
+            const updated = await posApi.updateMenuItem(id, patch);
+            if (Array.isArray(updated)) setMenuItems(updated);
+            showToast('✅ បានកែសម្រួលមុខទំនិញ');
+          }}
+          onDeleteItem={async (id) => {
+            const updated = await posApi.deleteMenuItem(id);
+            if (Array.isArray(updated)) setMenuItems(updated);
+            showToast('✓ បានលុបមុខទំនិញ');
+          }}
+          onResetMenu={async () => {
+            const updated = await posApi.resetMenu();
+            if (Array.isArray(updated)) setMenuItems(updated);
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (subModule === 'customers') {
+    return (
+      <>
+        <ToastBar message={toastMsg} />
+        <CustomersScreen
+          customers={customers}
+          onBack={() => setSubModule(null)}
+          onAddCustomer={(c) => {
+            setCustomers((prev) => {
+              const next = [c, ...prev];
+              localStorage.setItem('anuwat_customers_v1', JSON.stringify(next));
+              return next;
+            });
+            showToast('✅ បានបន្ថែមអតិថិជន');
+          }}
+          onDeleteCustomer={(id) => {
+            setCustomers((prev) => {
+              const next = prev.filter((c) => c.id !== id);
+              localStorage.setItem('anuwat_customers_v1', JSON.stringify(next));
+              return next;
+            });
+            showToast('✓ បានលុបអតិថិជន');
+          }}
+        />
+      </>
+    );
+  }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FAF6F1] text-[#2C1A12]">
+    <div className="flex min-h-dvh flex-col bg-[#F3F4F6]">
       <ToastBar message={toastMsg} />
-
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        settings={settings}
-        cartCount={cartCount}
-        isOnline={isOnline}
-        pendingSyncCount={pendingSyncCount}
-        lang={lang}
-        onHeaderScrollTop={() => scrollContainerToTop(null)}
-      />
 
       {/* Automatic One-Tap Update Banner */}
       {hasNewVersion && (
-        <div className="no-print bg-[#C87D44] px-3 py-2 text-white shadow-sm">
-          <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-bold">
+        <div className="no-print bg-amber-500 px-3 py-2 text-[#1F2937] shadow-sm">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold">
               <Sparkles className="h-4 w-4 shrink-0" />
               <span>មានកំណែថ្មី! ចុចដើម្បីអាប់ដេត</span>
             </span>
@@ -284,7 +413,7 @@ export default function App() {
               type="button"
               onClick={handleAppUpdate}
               disabled={isUpdating}
-              className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1 text-xs font-extrabold text-[#3B2113] cursor-pointer"
+              className="flex shrink-0 items-center gap-1 rounded-lg bg-[#5B1321] px-3 py-1 text-xs font-bold text-white cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
               <span>អាប់ដេតឥឡូវ</span>
@@ -293,28 +422,19 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="main-bottom-bar-safe flex-1">
-        {activeTab === 'menu' && (
-          <PosMenuView
-            menuItems={menuItems}
-            cart={cart}
+      <main className="main-bottom-safe flex-1">
+        {activeTab === 'home' && (
+          <HomeGridView
             settings={settings}
-            onQuickAdd={handleQuickAdd}
-            onOpenCustomize={(item) => setCustomizingItem(item)}
-            onUpdateQty={handleUpdateQty}
-            onRemoveItem={handleRemoveItem}
-            onClearCart={() => setCart([])}
-            onSubmitOrder={handleSubmitOrder}
-          />
-        )}
-
-        {activeTab === 'expenses' && (
-          <ExpensesView
-            expenses={expenses}
-            settings={settings}
-            onAddExpense={handleAddExpense}
-            onDeleteExpense={handleDeleteExpense}
+            isOnline={isOnline}
+            pendingSyncCount={pendingSyncCount}
+            lang={lang}
+            onToggleLang={toggleLang}
+            onOpenModule={(mod) => setSubModule(mod)}
+            onSendTelegramToday={handleSendTelegramToday}
+            menuCount={menuItems.length}
+            ordersTodayCount={ordersTodayCount}
+            lowStockCount={lowStockCount}
           />
         )}
 
@@ -323,8 +443,7 @@ export default function App() {
             orders={orders}
             expenses={expenses}
             settings={settings}
-            onViewReceipt={(o) => setActiveReceipt(o)}
-            onDeleteOrder={handleDeleteOrder}
+            onOpenInvoices={() => setSubModule('invoices')}
             onToast={showToast}
           />
         )}
@@ -339,74 +458,21 @@ export default function App() {
               await posApi.saveSettings(next);
             }}
             onReloadData={loadBootstrap}
-            onOpenMenuAdmin={() => setActiveTab('admin')}
+            onOpenProducts={() => setSubModule('products')}
             onToast={showToast}
           />
         )}
-
-        {activeTab === 'admin' && (
-          <div>
-            <div className="mx-auto max-w-[1400px] px-4 pt-3">
-              <button
-                type="button"
-                onClick={() => setActiveTab('settings')}
-                className="flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#3B2113] shadow-2xs cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span>ត្រឡប់ទៅការកំណត់</span>
-              </button>
-            </div>
-            <MenuAdminView
-              menuItems={menuItems}
-              onAddItem={async (item) => {
-                const updated = await posApi.addMenuItem(item);
-                if (Array.isArray(updated)) setMenuItems(updated);
-                showToast('✅ បានបន្ថែមមុខទំនិញ');
-              }}
-              onUpdateItem={async (id, patch) => {
-                const updated = await posApi.updateMenuItem(id, patch);
-                if (Array.isArray(updated)) setMenuItems(updated);
-                showToast('✅ បានកែសម្រួលមុខទំនិញ');
-              }}
-              onDeleteItem={async (id) => {
-                const updated = await posApi.deleteMenuItem(id);
-                if (Array.isArray(updated)) setMenuItems(updated);
-                showToast('✓ បានលុបមុខទំនិញ');
-              }}
-              onResetMenu={async () => {
-                const updated = await posApi.resetMenu();
-                if (Array.isArray(updated)) setMenuItems(updated);
-              }}
-            />
-          </div>
-        )}
       </main>
 
-      {/* Clean 4-Tab Flush Bottom Bar */}
+      {/* Solid Burgundy 3-Tab Bottom Bar matching reference video */}
       <BottomBar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        cartCount={cartCount}
-        onScrollTop={() => scrollContainerToTop(null)}
+        onSelectTab={(tab) => {
+          setSubModule(null);
+          setActiveTab(tab);
+        }}
         lang={lang}
       />
-
-      {customizingItem && (
-        <DrinkCustomizeModal
-          item={customizingItem}
-          exchangeRate={settings.exchangeRate}
-          onClose={() => setCustomizingItem(null)}
-          onAdd={handleAddToCart}
-        />
-      )}
-
-      {activeReceipt && (
-        <ReceiptModal
-          order={activeReceipt}
-          settings={settings}
-          onClose={() => setActiveReceipt(null)}
-        />
-      )}
     </div>
   );
 }

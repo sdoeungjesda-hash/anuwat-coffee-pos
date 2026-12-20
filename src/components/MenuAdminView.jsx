@@ -95,7 +95,7 @@ export default function MenuAdminView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={openNew}
-            className="flex items-center gap-1.5 rounded-xl bg-[#C87D44] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#B26A34] cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-[#5B1321] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#450D18] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>បន្ថែមភេសជ្ជៈថ្មី</span>

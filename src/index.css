@@ -1,16 +1,22 @@
 @import "tailwindcss";
 
+:root {
+  --brand: #5B1321;
+  --brand-dark: #450D18;
+  --brand-light: #FDF2F4;
+  --bg-app: #F3F4F6;
+}
+
 @layer base {
   html,
   body {
     font-family: 'Kantumruy Pro', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #FAF6F1;
-    color: #2C1A12;
-    line-height: 1.55;
+    background-color: var(--bg-app);
+    color: #1F2937;
+    line-height: 1.5;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
     min-height: 100dvh;
   }
@@ -26,30 +32,11 @@
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0.4rem, env(safe-area-inset-bottom, 0px));
 }
 
-.main-bottom-bar-safe {
-  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-}
-
-@media (min-width: 1024px) {
-  .main-bottom-bar-safe {
-    padding-bottom: 24px;
-  }
-}
-
-/* Custom subtle scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #D6C7B8;
-  border-radius: 9999px;
+.main-bottom-safe {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -60,7 +47,7 @@
   scrollbar-width: none;
 }
 
-/* Thermal receipt print styles */
+/* Thermal & A4 Receipt Print */
 @media print {
   .no-print {
     display: none !important;
