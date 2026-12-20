@@ -136,3 +136,12 @@ export async function sendTelegramDailySummary(summary, settings) {
 
   return sendTelegramMessage(token, chatId, lines);
 }
+
+export async function sendTelegramLowStock(list, settings) {
+  if (!list.length) return { ok: false, skipped: true };
+  const lines = [
+    `⚠️ <b>${settings.shopNameKh || 'Coffee+'} — ស្តុកជិតអស់</b>`,
+    ...list.map((i) => `• ${i.name}: <b>${Math.round(i.stock)} ${i.unit}</b> (អប្បបរមា ${i.minStock})`),
+  ].join('\n');
+  return sendTelegramMessage(settings?.telegramBotToken, settings?.telegramChatId, lines);
+}

@@ -393,3 +393,41 @@ function doPost(e) {
 
   return jsonOut({ ok: false, error: 'Unknown action' });
 }
+
+/**
+ * ដំណើរការម្តង (Run once) ពី Apps Script editor: setupDailySummary
+ * បង្កើតសន្លឹក "Daily_Summary" — សរុបប្រចាំថ្ងៃ (១ ខែចុងក្រោយ): ចំនួនវិក្កយបត្រ, ចំណូល, ចំណាយ, ចំណេញសុទ្ធ
+ * ប្រើរូបមន្ត ដូច្នេះអាប់ដេតស្វ័យប្រវត្តិរាល់ពេលមានការលក់ថ្មី។
+ */
+function setupDailySummary() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  initSheets();
+  let sh = ss.getSheetByName('Daily_Summary');
+  if (sh) ss.deleteSheet(sh);
+  sh = ss.insertSheet('Daily_Summary');
+  const headers = ['date', 'orders', 'revenueRiel', 'expenseRiel', 'netProfitRiel'];
+  sh.appendRow(headers);
+  sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#F3EBE1');
+  sh.setFrozenRows(1);
+
+  const tz = ss.getSpreadsheetTimeZone();
+  const day = (col) =>
+    'ARRAYFORMULA(IF(ISNUMBER(' + col + '),TEXT(' + col + ',"yyyy-mm-dd"),LEFT(' + col + '&"",10)))';
+  const rows = [];
+  for (let i = 0; i < 31; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const r = i + 2;
+    rows.push([
+      Utilities.formatDate(d, tz, 'yyyy-MM-dd'),
+      '=SUMPRODUCT((' + day('Orders!Q2:Q5000') + '=A' + r + ')*1)',
+      '=SUMPRODUCT((' + day('Orders!Q2:Q5000') + '=A' + r + ')*N(+Orders!K2:K5000))',
+      '=SUMPRODUCT((' + day('Expenses!B2:B5000') + '=A' + r + ')*N(+Expenses!E2:E5000))',
+      '=C' + r + '-D' + r,
+    ]);
+  }
+  sh.getRange(2, 1, rows.length, 5).setFormulas(rows.map((r) => r.map((c) => c)));
+  sh.getRange(2, 1, rows.length, 1).setNumberFormat('@');
+  sh.getRange(2, 3, rows.length, 3).setNumberFormat('#,##0 "៛"');
+  sh.setColumnWidths(1, 5, 130);
+}

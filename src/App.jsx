@@ -6,12 +6,14 @@ import {
   INITIAL_MENU_ITEMS,
   DEFAULT_SETTINGS,
 } from './data/menuData';
+import { applyUsage } from './utils/stock';
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
 import { posApi, readCache, writeCache, getPendingSyncQueue } from './services/api';
 import { useT } from './utils/i18n';
 import {
   sendTelegramOrderNotification,
   sendTelegramExpenseNotification,
+  sendTelegramLowStock,
 } from './utils/telegram';
 import Navbar from './components/Navbar';
 import MobileDock from './components/MobileDock';
@@ -323,6 +325,15 @@ export default function App() {
 
     // Send live order notification to Telegram group (if configured)
     sendTelegramOrderNotification(payload, settings);
+
+    // Auto-deduct ingredients locally + alert when stock runs low
+    const { next, changed, lowNow } = applyUsage(ingredients, payload.items);
+    if (changed.length) {
+      setIngredients(next);
+      writeCache({ ingredients: next });
+      posApi.setStockQuiet(changed);
+      if (lowNow.length) sendTelegramLowStock(lowNow, settings);
+    }
 
     posApi.createOrder(payload).then((data) => {
       setPendingSyncCount(getPendingSyncQueue().length);

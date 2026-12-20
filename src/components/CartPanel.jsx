@@ -66,7 +66,7 @@ export default function CartPanel({
       : Math.min(subtotal, Math.max(0, rawDiscount));
 
   const discountAmount = Math.min(subtotal, manualDiscount + loyaltyDiscount);
-  const total = Math.max(0, subtotal - discountAmount);
+  const total = Math.max(0, Math.round((subtotal - discountAmount) / 100) * 100); // round to nearest 100៛
   const totalUsd = total / (Number(exchangeRate) || 4000);
 
   const receivedRiel =

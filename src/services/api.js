@@ -250,6 +250,19 @@ export const posApi = {
     return res.json();
   },
 
+  // Fire-and-forget stock write (no re-bootstrap); used for auto-deduction after sales
+  async setStockQuiet(list) {
+    const gasUrl = getGoogleSheetUrl();
+    if (!gasUrl || !navigator.onLine) return;
+    for (const ing of list) {
+      try {
+        await postGas(gasUrl, { action: 'updateIngredient', id: ing.id, patch: { stock: ing.stock } });
+      } catch {
+        // stock will be corrected on next manual edit
+      }
+    }
+  },
+
   async deleteMenuItem(id) {
     const gasUrl = getGoogleSheetUrl();
     if (gasUrl) {
