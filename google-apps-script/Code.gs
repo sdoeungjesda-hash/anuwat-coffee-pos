@@ -1,9 +1,10 @@
 /**
- * អនុវត្តន៍ កាហ្វេ (AKNUWAT COFFEE) — Google Sheets POS Backend
- * 1. បើក Google Sheet ថ្មី -> Extensions -> Apps Script
- * 2. Paste កូដនេះចូលទាំងអស់ រួច Save
- * 3. Deploy -> New deployment -> Web app -> Execute as: Me -> Who has access: Anyone
- * 4. Copy Web App URL យកទៅដាក់ក្នុង Settings របស់កម្មវិធី POS
+ * អនុវត្តន៍ កាហ្វេ (AKNUWAT COFFEE) — Standardized Google Sheets POS Backend v2
+ *
+ * របៀប Update លើ Google Sheet ដែលមានស្រាប់ (រក្សា URL ដដែល):
+ * 1. បើក Google Sheet -> Extensions -> Apps Script
+ * 2. លុបកូដចាស់ទាំងអស់ ហើយ Paste កូដថ្មីនេះចូល រួច Save
+ * 3. ចុច Deploy -> Manage deployments -> រូបខ្មៅដៃ (Edit) -> Version: "New version" -> Deploy
  */
 
 function getOrCreateSheet(ss, name, headers) {
@@ -47,6 +48,14 @@ function initSheets() {
     'total', 'paymentMethod', 'cashReceivedRiel', 'changeRiel', 'status',
     'shiftId', 'createdAt'
   ]);
+  const orderItemsSheet = getOrCreateSheet(ss, 'Order_Items', [
+    'orderId', 'orderNumber', 'date', 'itemId', 'itemName', 'categoryId',
+    'size', 'serving', 'sweetness', 'toppings', 'qty', 'unitPrice', 'lineTotal'
+  ]);
+  const expensesSheet = getOrCreateSheet(ss, 'Expenses', [
+    'id', 'date', 'category', 'title', 'amountRiel', 'paymentMethod',
+    'note', 'staffName', 'createdAt'
+  ]);
   const ingSheet = getOrCreateSheet(ss, 'Ingredients', [
     'id', 'name', 'unit', 'stock', 'minStock'
   ]);
@@ -58,7 +67,6 @@ function initSheets() {
   ]);
   const settingsSheet = getOrCreateSheet(ss, 'Settings', ['key', 'value']);
 
-  // Seed default ingredients if empty
   if (ingSheet.getLastRow() <= 1) {
     const defaults = [
       ['ing-cup', 'កែវប្លាស្ទិក + គម្រប + ទុយោ', 'កែវ', 300, 50],
@@ -73,14 +81,22 @@ function initSheets() {
     defaults.forEach((r) => ingSheet.appendRow(r));
   }
 
-  // Seed default staff if empty
   if (staffSheet.getLastRow() <= 1) {
     staffSheet.appendRow(['1111', 'អ្នកគិតលុយ (Cashier)', 'cashier', true]);
     staffSheet.appendRow(['2222', 'អ្នកឆុង (Barista)', 'barista', true]);
     staffSheet.appendRow(['9999', 'ម្ចាស់ហាង (Manager)', 'manager', true]);
   }
 
-  return { menuSheet, ordersSheet, ingSheet, shiftsSheet, staffSheet, settingsSheet };
+  return {
+    menuSheet,
+    ordersSheet,
+    orderItemsSheet,
+    expensesSheet,
+    ingSheet,
+    shiftsSheet,
+    staffSheet,
+    settingsSheet,
+  };
 }
 
 function getOrdersList(ordersSheet) {
@@ -99,12 +115,33 @@ function getOrdersList(ordersSheet) {
     .slice(0, 300);
 }
 
+function getExpensesList(expensesSheet) {
+  return sheetToObjects(expensesSheet)
+    .map((ex) => ({
+      ...ex,
+      amountRiel: Number(ex.amountRiel) || 0,
+    }))
+    .reverse()
+    .slice(0, 300);
+}
+
 function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || 'bootstrap';
-  const { menuSheet, ordersSheet, ingSheet, shiftsSheet, settingsSheet } = initSheets();
+  const {
+    menuSheet,
+    ordersSheet,
+    expensesSheet,
+    ingSheet,
+    shiftsSheet,
+    settingsSheet,
+  } = initSheets();
 
   if (action === 'orders') {
     return jsonOut(getOrdersList(ordersSheet));
+  }
+
+  if (action === 'expenses') {
+    return jsonOut(getExpensesList(expensesSheet));
   }
 
   const menuItems = sheetToObjects(menuSheet).map((m) => ({
@@ -140,6 +177,7 @@ function doGet(e) {
   return jsonOut({
     menuItems,
     orders: getOrdersList(ordersSheet),
+    expenses: getExpensesList(expensesSheet),
     shifts,
     ingredients,
     settings,
@@ -149,11 +187,19 @@ function doGet(e) {
 function doPost(e) {
   const body = JSON.parse(e.postData.contents || '{}');
   const action = body.action;
-  const { menuSheet, ordersSheet, ingSheet, shiftsSheet, settingsSheet } = initSheets();
+  const {
+    menuSheet,
+    ordersSheet,
+    orderItemsSheet,
+    expensesSheet,
+    ingSheet,
+    shiftsSheet,
+    settingsSheet,
+  } = initSheets();
 
   if (action === 'createOrder') {
     const o = body.order;
-    const todayPrefix = o.createdAt.slice(0, 10);
+    const todayPrefix = String(o.createdAt).slice(0, 10);
     const existingOrders = sheetToObjects(ordersSheet);
     const todayCount = existingOrders.filter((r) => String(r.createdAt).startsWith(todayPrefix)).length;
     const queueNumber = todayCount + 1;
@@ -164,7 +210,7 @@ function doPost(e) {
       queueNumber,
       o.orderType || 'takeaway',
       o.tableLabel || '',
-      o.staffName || 'Cashier',
+      o.staffName || 'Owner',
       JSON.stringify(o.items),
       o.subtotal,
       o.discountAmount || 0,
@@ -173,12 +219,63 @@ function doPost(e) {
       o.paymentMethod,
       o.cashReceivedRiel,
       o.changeRiel || 0,
-      o.status || 'pending',
+      o.status || 'completed',
       o.shiftId || '',
       o.createdAt,
     ]);
 
+    // Write clean itemized rows to Order_Items for accounting & reports
+    if (Array.isArray(o.items)) {
+      o.items.forEach((entry) => {
+        const toppingsText = Array.isArray(entry.toppings)
+          ? entry.toppings.map((t) => t.name).join(', ')
+          : '';
+        orderItemsSheet.appendRow([
+          o.id,
+          o.orderNumber,
+          todayPrefix,
+          entry.item ? entry.item.id : '',
+          entry.item ? entry.item.name : '',
+          entry.item ? entry.item.categoryId : '',
+          entry.size || 'M',
+          entry.serving || 'ទឹកកក',
+          entry.sweetness || '100%',
+          toppingsText,
+          entry.qty || 1,
+          entry.unitPrice || 0,
+          (entry.unitPrice || 0) * (entry.qty || 1),
+        ]);
+      });
+    }
+
     return jsonOut({ ok: true, order: { ...o, queueNumber } });
+  }
+
+  if (action === 'addExpense') {
+    const ex = body.expense;
+    expensesSheet.appendRow([
+      ex.id,
+      ex.date || String(ex.createdAt).slice(0, 10),
+      ex.category || 'ផ្សេងៗ',
+      ex.title || '',
+      Number(ex.amountRiel) || 0,
+      ex.paymentMethod || 'cash',
+      ex.note || '',
+      ex.staffName || 'Owner',
+      ex.createdAt || new Date().toISOString(),
+    ]);
+    return jsonOut({ ok: true, expense: ex });
+  }
+
+  if (action === 'deleteExpense') {
+    const rows = expensesSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][0] === body.id) {
+        expensesSheet.deleteRow(i + 1);
+        break;
+      }
+    }
+    return jsonOut({ ok: true });
   }
 
   if (action === 'updateOrderStatus') {

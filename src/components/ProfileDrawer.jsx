@@ -1,16 +1,12 @@
 import React from 'react';
 import {
   X,
-  Store,
   ChefHat,
   PackageCheck,
-  BarChart3,
   Coffee,
   Settings,
   RefreshCw,
   LogOut,
-  Wifi,
-  WifiOff,
   Monitor,
   Smartphone,
   Clock,
@@ -28,8 +24,6 @@ export default function ProfileDrawer({
   activeShift,
   pendingBaristaCount = 0,
   lowStockCount = 0,
-  isOnline = true,
-  pendingSyncCount = 0,
   isUpdating = false,
   onAppUpdate,
   lang = 'km',
@@ -42,15 +36,8 @@ export default function ProfileDrawer({
   if (!open) return null;
   const t = useT(lang);
 
-  const allNavItems = [
-    { id: 'pos', label: t.pos, icon: Store, roles: ['cashier', 'manager'] },
-    {
-      id: 'barista',
-      label: t.barista,
-      icon: ChefHat,
-      badge: pendingBaristaCount,
-      roles: ['cashier', 'barista', 'manager'],
-    },
+  // Only secondary management pages here (POS, Expenses, Reports are already on the Bottom Dock!)
+  const extraNavItems = [
     {
       id: 'shift',
       label: t.shift,
@@ -59,12 +46,18 @@ export default function ProfileDrawer({
       badgeAlert: lowStockCount > 0,
       roles: ['cashier', 'manager'],
     },
-    { id: 'reports', label: t.reports, icon: BarChart3, roles: ['cashier', 'manager'] },
+    {
+      id: 'barista',
+      label: t.barista,
+      icon: ChefHat,
+      badge: pendingBaristaCount,
+      roles: ['cashier', 'barista', 'manager'],
+    },
     { id: 'admin', label: t.admin, icon: Coffee, roles: ['manager'] },
     { id: 'settings', label: t.settings, icon: Settings, roles: ['manager'] },
   ];
 
-  const navItems = allNavItems.filter(
+  const navItems = extraNavItems.filter(
     (item) => !currentStaff || item.roles.includes(currentStaff.role)
   );
 
@@ -76,12 +69,10 @@ export default function ProfileDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50">
-      {/* Backdrop click target */}
       <div className="flex-1" onClick={onClose} />
 
-      {/* Drawer Panel */}
-      <aside className="flex h-full w-[86vw] max-w-[340px] flex-col bg-white shadow-2xl">
-        {/* Profile Header with Safe Area Top */}
+      <aside className="flex h-full w-[84vw] max-w-[330px] flex-col bg-white shadow-2xl">
+        {/* Profile Header */}
         <div className="pt-safe bg-[#3B2113] text-white">
           <div className="flex items-start justify-between px-5 pb-4 pt-4">
             <div className="flex items-center gap-3">
@@ -95,7 +86,7 @@ export default function ProfileDrawer({
                   {currentStaff?.name || settings.shopNameKh}
                 </h3>
                 <span className="mt-0.5 inline-block rounded-md bg-[#C87D44] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                  {currentStaff?.role || 'STAFF'}
+                  {currentStaff?.role || 'OWNER'}
                 </span>
               </div>
             </div>
@@ -109,32 +100,15 @@ export default function ProfileDrawer({
             </button>
           </div>
 
-          {/* Connection & Shift Status Bar */}
-          <div className="flex items-center justify-between border-t border-white/10 bg-black/20 px-5 py-2 text-[11px]">
-            <span className="flex items-center gap-1.5 font-semibold text-[#EBD9C8]">
-              <Clock className="h-3.5 w-3.5 text-[#C87D44]" />
-              {activeShift ? t.shiftOpenStatus : t.shiftClosedStatus}
-            </span>
-            <span
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                !isOnline
-                  ? 'bg-red-500/30 text-red-200'
-                  : pendingSyncCount > 0
-                  ? 'bg-amber-500/30 text-amber-200'
-                  : 'bg-emerald-500/30 text-emerald-200'
-              }`}
-            >
-              {!isOnline ? <WifiOff className="h-3 w-3" /> : <Wifi className="h-3 w-3" />}
-              <span>
-                {!isOnline ? 'Offline' : pendingSyncCount > 0 ? `Sync (${pendingSyncCount})` : 'Online'}
-              </span>
-            </span>
+          <div className="flex items-center gap-1.5 border-t border-white/10 bg-black/20 px-5 py-2 text-[11px] font-semibold text-[#EBD9C8]">
+            <Clock className="h-3.5 w-3.5 text-[#C87D44]" />
+            <span>{activeShift ? t.shiftOpenStatus : t.shiftClosedStatus}</span>
           </div>
         </div>
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
-          {/* All Screens Navigation */}
+          {/* Secondary Management Screens */}
           <div>
             <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-[#8C7563]">
               {t.navigationLabel}
@@ -178,7 +152,7 @@ export default function ProfileDrawer({
             </div>
           </div>
 
-          {/* Preferences: Language, App Update, View Mode */}
+          {/* Preferences */}
           <div className="space-y-3 border-t border-[#EFE6DC] pt-4">
             <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#8C7563]">
               {t.preferencesLabel}
@@ -216,7 +190,7 @@ export default function ProfileDrawer({
               </button>
             </div>
 
-            {/* Update & Sync Button */}
+            {/* Manual Sync & Update */}
             <button
               type="button"
               onClick={onAppUpdate}
@@ -229,7 +203,7 @@ export default function ProfileDrawer({
 
             {/* Desktop/Phone Preview Toggle (desktop only) */}
             {!hideViewToggle && setPhonePreview && (
-              <div className="hidden grid-cols-2 gap-1.5 rounded-xl bg-[#FAF6F1] p-1 md:grid">
+              <div className="hidden grid-cols-2 gap-1.5 rounded-xl bg-[#FAF6F1] p-1 lg:grid">
                 <button
                   type="button"
                   onClick={() => {
@@ -261,7 +235,7 @@ export default function ProfileDrawer({
           </div>
         </div>
 
-        {/* Footer Logout with Safe Area Bottom */}
+        {/* Footer Logout */}
         <div className="pb-safe border-t border-[#EFE6DC] bg-[#FAF6F1] p-4">
           <button
             type="button"

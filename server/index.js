@@ -58,6 +58,18 @@ db.exec(`
     minStock REAL NOT NULL DEFAULT 10
   );
 
+  CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY,
+    date TEXT NOT NULL,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    amountRiel INTEGER NOT NULL,
+    paymentMethod TEXT NOT NULL DEFAULT 'cash',
+    note TEXT DEFAULT '',
+    staffName TEXT DEFAULT 'Owner',
+    createdAt TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     valueJson TEXT NOT NULL
@@ -119,6 +131,10 @@ function getAllOrders() {
     .map((r) => ({ ...r, items: JSON.parse(r.itemsJson) }));
 }
 
+function getAllExpenses() {
+  return db.prepare('SELECT * FROM expenses ORDER BY createdAt DESC LIMIT 500').all();
+}
+
 function getAllShifts() {
   return db.prepare('SELECT * FROM shifts ORDER BY openedAt DESC LIMIT 50').all();
 }
@@ -140,10 +156,40 @@ app.get('/api/bootstrap', (_req, res) => {
   res.json({
     menuItems: getAllMenu(),
     orders: getAllOrders(),
+    expenses: getAllExpenses(),
     shifts: getAllShifts(),
     ingredients: getAllIngredients(),
     settings: getSettings(),
   });
+});
+
+// Expenses
+app.get('/api/expenses', (_req, res) => {
+  res.json(getAllExpenses());
+});
+
+app.post('/api/expenses', (req, res) => {
+  const ex = req.body;
+  db.prepare(`
+    INSERT INTO expenses (id, date, category, title, amountRiel, paymentMethod, note, staffName, createdAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    ex.id,
+    ex.date || String(ex.createdAt).slice(0, 10),
+    ex.category || 'ផ្សេងៗ',
+    ex.title || '',
+    Number(ex.amountRiel) || 0,
+    ex.paymentMethod || 'cash',
+    ex.note || '',
+    ex.staffName || 'Owner',
+    ex.createdAt || new Date().toISOString()
+  );
+  res.status(201).json({ ok: true, expense: ex });
+});
+
+app.delete('/api/expenses/:id', (req, res) => {
+  db.prepare('DELETE FROM expenses WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 // Orders

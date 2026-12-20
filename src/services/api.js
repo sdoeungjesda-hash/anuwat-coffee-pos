@@ -78,6 +78,16 @@ export const posApi = {
             });
           }
           flushed += 1;
+        } else if (op.type === 'addExpense') {
+          if (gasUrl) await postGas(gasUrl, { action: 'addExpense', expense: op.payload });
+          else {
+            await fetch('/api/expenses', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(op.payload),
+            });
+          }
+          flushed += 1;
         } else if (op.type === 'updateOrderStatus') {
           if (gasUrl) await postGas(gasUrl, { action: 'updateOrderStatus', ...op.payload });
           else {
@@ -178,6 +188,36 @@ export const posApi = {
       return postGas(gasUrl, { action: 'deleteOrder', id });
     }
     return fetch(`/api/orders/${id}`, { method: 'DELETE' });
+  },
+
+  async addExpense(expense) {
+    const gasUrl = getGoogleSheetUrl();
+    try {
+      if (!navigator.onLine) throw new Error('Offline');
+      if (gasUrl) {
+        const res = await postGas(gasUrl, { action: 'addExpense', expense });
+        if (res && res.ok === false) throw new Error(res.error || 'GAS error');
+        return res;
+      }
+      const res = await fetch('/api/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(expense),
+      });
+      if (!res.ok) throw new Error('Server error');
+      return await res.json();
+    } catch {
+      enqueueSync({ type: 'addExpense', payload: expense });
+      return { ok: true, offline: true, expense };
+    }
+  },
+
+  async deleteExpense(id) {
+    const gasUrl = getGoogleSheetUrl();
+    if (gasUrl) {
+      return postGas(gasUrl, { action: 'deleteExpense', id });
+    }
+    return fetch(`/api/expenses/${id}`, { method: 'DELETE' });
   },
 
   async addMenuItem(item) {

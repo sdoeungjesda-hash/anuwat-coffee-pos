@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { Search, Plus, Sparkles, RefreshCw } from 'lucide-react';
 import {
   CATEGORIES,
   BEST_SELLER_IDS,
@@ -7,9 +7,12 @@ import {
   DEFAULT_SETTINGS,
 } from './data/menuData';
 import { formatRiel, formatUsd, generateOrderNumber } from './utils/format';
-import { posApi, readCache, getPendingSyncQueue } from './services/api';
+import { posApi, readCache, writeCache, getPendingSyncQueue } from './services/api';
 import { useT } from './utils/i18n';
-import { sendTelegramOrderNotification } from './utils/telegram';
+import {
+  sendTelegramOrderNotification,
+  sendTelegramExpenseNotification,
+} from './utils/telegram';
 import Navbar from './components/Navbar';
 import MobileDock from './components/MobileDock';
 import ProfileDrawer from './components/ProfileDrawer';
@@ -17,11 +20,14 @@ import PinLoginModal from './components/PinLoginModal';
 import DrinkCustomizeModal from './components/DrinkCustomizeModal';
 import CartPanel from './components/CartPanel';
 import ReceiptModal from './components/ReceiptModal';
+import ExpensesView from './components/ExpensesView';
 import BaristaView from './components/BaristaView';
 import ShiftStockView from './components/ShiftStockView';
 import ReportsView from './components/ReportsView';
 import MenuAdminView from './components/MenuAdminView';
 import SettingsView from './components/SettingsView';
+
+const CURRENT_APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
 export default function App() {
   const isIframePhonePreview = useMemo(
@@ -32,7 +38,7 @@ export default function App() {
 
   const [currentStaff, setCurrentStaff] = useState(() => {
     try {
-      const saved = sessionStorage.getItem('anuwat_staff');
+      const saved = localStorage.getItem('anuwat_staff_v1');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -43,12 +49,14 @@ export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('anuwat_lang') || 'km');
   const t = useT(lang);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [hasNewVersion, setHasNewVersion] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [pendingSyncCount, setPendingSyncCount] = useState(() => getPendingSyncQueue().length);
 
   const [activeTab, setActiveTab] = useState('pos');
   const [menuItems, setMenuItems] = useState(() => cached?.menuItems || INITIAL_MENU_ITEMS);
   const [orders, setOrders] = useState(() => cached?.orders || []);
+  const [expenses, setExpenses] = useState(() => cached?.expenses || []);
   const [shifts, setShifts] = useState(() => cached?.shifts || []);
   const [ingredients, setIngredients] = useState(() => cached?.ingredients || []);
   const [settings, setSettings] = useState(() => cached?.settings || DEFAULT_SETTINGS);
@@ -75,6 +83,7 @@ export default function App() {
       const data = await posApi.bootstrap(INITIAL_MENU_ITEMS);
       if (Array.isArray(data.menuItems) && data.menuItems.length > 0) setMenuItems(data.menuItems);
       if (Array.isArray(data.orders)) setOrders(data.orders);
+      if (Array.isArray(data.expenses)) setExpenses(data.expenses);
       if (Array.isArray(data.shifts)) setShifts(data.shifts);
       if (Array.isArray(data.ingredients)) setIngredients(data.ingredients);
       if (data.settings) {
@@ -121,6 +130,30 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
+  // Automatic version checker for One-Tap Update Banner
+  useEffect(() => {
+    const checkVersion = async () => {
+      if (!navigator.onLine || CURRENT_APP_VERSION === 'dev') return;
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.version && data.version !== 'dev' && data.version !== CURRENT_APP_VERSION) {
+          setHasNewVersion(true);
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+    checkVersion();
+    const interval = setInterval(checkVersion, 60000);
+    window.addEventListener('focus', checkVersion);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', checkVersion);
+    };
+  }, []);
+
   const handleToggleLang = () => {
     setLang((prev) => {
       const next = prev === 'km' ? 'en' : 'km';
@@ -142,13 +175,13 @@ export default function App() {
 
   const handleLogin = (staff) => {
     setCurrentStaff(staff);
-    sessionStorage.setItem('anuwat_staff', JSON.stringify(staff));
+    localStorage.setItem('anuwat_staff_v1', JSON.stringify(staff));
     setActiveTab(staff.defaultTab || 'pos');
   };
 
   const handleLogout = () => {
     setCurrentStaff(null);
-    sessionStorage.removeItem('anuwat_staff');
+    localStorage.removeItem('anuwat_staff_v1');
   };
 
   const pendingBaristaCount = useMemo(
@@ -311,6 +344,33 @@ export default function App() {
     await posApi.deleteOrder(orderId);
   };
 
+  const handleAddExpense = async (expenseData) => {
+    const newExpense = {
+      id: `exp-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      staffName: currentStaff?.name || 'Owner',
+      createdAt: new Date().toISOString(),
+      ...expenseData,
+    };
+    setExpenses((prev) => {
+      const next = [newExpense, ...prev];
+      writeCache({ expenses: next });
+      return next;
+    });
+    sendTelegramExpenseNotification(newExpense, settings);
+    await posApi.addExpense(newExpense);
+    setPendingSyncCount(getPendingSyncQueue().length);
+  };
+
+  const handleDeleteExpense = async (expenseId) => {
+    setExpenses((prev) => {
+      const next = prev.filter((e) => e.id !== expenseId);
+      writeCache({ expenses: next });
+      return next;
+    });
+    await posApi.deleteExpense(expenseId);
+  };
+
   const handleAddMenuItem = async (newItem) => {
     const updated = await posApi.addMenuItem(newItem);
     if (Array.isArray(updated)) setMenuItems(updated);
@@ -376,15 +436,32 @@ export default function App() {
         currentStaff={currentStaff}
         isOnline={isOnline}
         pendingSyncCount={pendingSyncCount}
-        isUpdating={isUpdating}
-        onAppUpdate={handleAppUpdate}
         lang={lang}
-        onToggleLang={handleToggleLang}
         onOpenProfile={() => setProfileOpen(true)}
         phonePreview={phonePreview}
         setPhonePreview={setPhonePreview}
-        hideViewToggle={isIframePhonePreview}
       />
+
+      {/* One-Tap Update Banner (only appears automatically when a new build is live) */}
+      {hasNewVersion && (
+        <div className="bg-[#C87D44] px-3 py-2 text-white shadow-sm">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-bold">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>{t.updateAvailable}</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleAppUpdate}
+              disabled={isUpdating}
+              className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1 text-xs font-extrabold text-[#3B2113] shadow-xs cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
+              <span>{t.updateNow}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {phonePreview && !isIframePhonePreview ? (
         <div className="flex flex-1 flex-col items-center justify-center bg-[#EFE6DC] p-4">
@@ -512,6 +589,15 @@ export default function App() {
               </main>
             )}
 
+            {activeTab === 'expenses' && (
+              <ExpensesView
+                expenses={expenses}
+                settings={settings}
+                onAddExpense={handleAddExpense}
+                onDeleteExpense={handleDeleteExpense}
+              />
+            )}
+
             {activeTab === 'barista' && (
               <BaristaView orders={orders} lang={lang} onUpdateStatus={handleUpdateOrderStatus} />
             )}
@@ -532,6 +618,7 @@ export default function App() {
             {activeTab === 'reports' && (
               <ReportsView
                 orders={orders}
+                expenses={expenses}
                 settings={settings}
                 onViewReceipt={(order) => setActiveReceipt(order)}
                 onDeleteOrder={handleDeleteOrder}
@@ -564,7 +651,6 @@ export default function App() {
             currentStaff={currentStaff}
             cartCount={cartCount}
             cartTotal={cartTotal}
-            pendingBaristaCount={pendingBaristaCount}
             lowStockCount={lowStockCount}
             onOpenCart={() => setMobileCartOpen(true)}
             onOpenProfile={() => setProfileOpen(true)}

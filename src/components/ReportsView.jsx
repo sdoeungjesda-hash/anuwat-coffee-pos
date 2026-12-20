@@ -1,10 +1,30 @@
 import React, { useState, useMemo } from 'react';
-import { Calendar, DollarSign, ShoppingBag, Coffee, Download, Eye, Trash2, QrCode, Banknote } from 'lucide-react';
+import {
+  Calendar,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Coffee,
+  Download,
+  Eye,
+  Trash2,
+  Send,
+  Banknote,
+  QrCode,
+} from 'lucide-react';
 import { formatRiel, formatUsd, formatDateTime, isSameDay, isSameMonth } from '../utils/format';
+import { sendTelegramDailySummary } from '../utils/telegram';
 
-export default function ReportsView({ orders, settings, onViewReceipt, onDeleteOrder }) {
+export default function ReportsView({
+  orders = [],
+  expenses = [],
+  settings,
+  onViewReceipt,
+  onDeleteOrder,
+}) {
   const [filterMode, setFilterMode] = useState('today'); // 'today' | 'month' | 'all' | 'custom'
   const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [tgToast, setTgToast] = useState('');
 
   const filteredOrders = useMemo(() => {
     const now = new Date();
@@ -19,20 +39,34 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
     });
   }, [orders, filterMode, customDate]);
 
+  const filteredExpenses = useMemo(() => {
+    const now = new Date();
+    return expenses.filter((ex) => {
+      const ts = ex.createdAt || ex.date;
+      if (filterMode === 'today') return isSameDay(ts, now);
+      if (filterMode === 'month') return isSameMonth(ts, now);
+      if (filterMode === 'custom') {
+        const target = new Date(customDate + 'T00:00:00');
+        return isSameDay(ts, target);
+      }
+      return true;
+    });
+  }, [expenses, filterMode, customDate]);
+
   const stats = useMemo(() => {
     let totalRevenue = 0;
     let totalCups = 0;
-    let cashTotal = 0;
-    let khqrTotal = 0;
+    let cashSales = 0;
+    let khqrSales = 0;
     const itemMap = new Map();
 
     filteredOrders.forEach((o) => {
       totalRevenue += o.total;
-      if (o.paymentMethod === 'khqr') khqrTotal += o.total;
+      if (o.paymentMethod === 'khqr') khqrSales += o.total;
       else if (o.paymentMethod === 'split') {
-        cashTotal += o.splitCashRiel || 0;
-        khqrTotal += o.splitKhqrRiel || 0;
-      } else cashTotal += o.total;
+        cashSales += o.splitCashRiel || 0;
+        khqrSales += o.splitKhqrRiel || 0;
+      } else cashSales += o.total;
 
       o.items.forEach((entry) => {
         totalCups += entry.qty;
@@ -49,12 +83,64 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
       });
     });
 
+    let totalExpenses = 0;
+    let cashExpenses = 0;
+    let khqrExpenses = 0;
+    filteredExpenses.forEach((ex) => {
+      const amt = Number(ex.amountRiel) || 0;
+      totalExpenses += amt;
+      if (ex.paymentMethod === 'khqr') khqrExpenses += amt;
+      else cashExpenses += amt;
+    });
+
+    const netProfit = totalRevenue - totalExpenses;
+    const cashInHand = cashSales - cashExpenses;
+
     const topItems = Array.from(itemMap.values())
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 8);
 
-    return { totalRevenue, totalCups, cashTotal, khqrTotal, topItems };
-  }, [filteredOrders]);
+    return {
+      totalRevenue,
+      totalCups,
+      cashSales,
+      khqrSales,
+      totalExpenses,
+      cashExpenses,
+      khqrExpenses,
+      netProfit,
+      cashInHand,
+      topItems,
+    };
+  }, [filteredOrders, filteredExpenses]);
+
+  const periodLabel =
+    filterMode === 'today'
+      ? 'ថ្ងៃនេះ'
+      : filterMode === 'month'
+      ? 'ខែនេះ'
+      : filterMode === 'custom'
+      ? customDate
+      : 'ទាំងអស់';
+
+  const handleSendTelegram = async () => {
+    const res = await sendTelegramDailySummary(
+      {
+        periodLabel,
+        orderCount: filteredOrders.length,
+        totalCups: stats.totalCups,
+        totalRevenue: stats.totalRevenue,
+        cashSales: stats.cashSales,
+        khqrSales: stats.khqrSales,
+        totalExpenses: stats.totalExpenses,
+        cashExpenses: stats.cashExpenses,
+        khqrExpenses: stats.khqrExpenses,
+      },
+      settings
+    );
+    setTgToast(res?.ok ? 'បានផ្ញើសង្ខេបចូល Telegram ជោគជ័យ!' : 'ផ្ញើមិនបានសម្រេច!');
+    setTimeout(() => setTgToast(''), 3000);
+  };
 
   const exportCsv = () => {
     const headers = ['OrderNumber', 'DateTime', 'ItemsCount', 'PaymentMethod', 'Discount', 'TotalRiel'];
@@ -77,15 +163,17 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-4 md:p-6">
+    <div className="mx-auto max-w-[1400px] space-y-5 p-3 sm:p-5">
       {/* Top Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
         <div>
-          <h2 className="text-lg font-bold text-[#2C1A12]">របាយការណ៍លក់</h2>
-          <p className="text-xs text-[#7A6252]">តាមដានចំណូលប្រចាំថ្ងៃ ប្រចាំខែ និងភេសជ្ជៈលក់ដាច់បំផុត</p>
+          <h2 className="text-base font-bold text-[#2C1A12] sm:text-lg">
+            របាយការណ៍ ចំណូល − ចំណាយ = ចំណេញសុទ្ធ
+          </h2>
+          {tgToast && <p className="mt-0.5 text-xs font-bold text-sky-700">{tgToast}</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'today', label: 'ថ្ងៃនេះ' },
             { id: 'month', label: 'ខែនេះ' },
@@ -95,7 +183,7 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
             <button
               key={btn.id}
               onClick={() => setFilterMode(btn.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 filterMode === btn.id
                   ? 'bg-[#C87D44] text-white'
                   : 'bg-[#FAF6F1] text-[#5C4638] hover:bg-[#EFE6DC]'
@@ -105,7 +193,7 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
             </button>
           ))}
           {filterMode === 'custom' && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-[#DFD2C3] px-2.5 py-1.5 text-xs">
+            <div className="flex items-center gap-1 rounded-xl border border-[#DFD2C3] px-2 py-1 text-xs">
               <Calendar className="h-3.5 w-3.5 text-[#7A6252]" />
               <input
                 type="date"
@@ -116,84 +204,108 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
             </div>
           )}
           <button
+            type="button"
+            onClick={handleSendTelegram}
+            className="flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-700 cursor-pointer"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>ផ្ញើចូល Telegram</span>
+          </button>
+          <button
+            type="button"
             onClick={exportCsv}
             disabled={filteredOrders.length === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-[#DFD2C3] bg-white px-3.5 py-2 text-xs font-bold text-[#3B2113] hover:bg-[#FAF6F1] disabled:opacity-40 cursor-pointer"
+            className="flex items-center gap-1 rounded-xl border border-[#DFD2C3] bg-white px-3 py-1.5 text-xs font-bold text-[#3B2113] hover:bg-[#FAF6F1] disabled:opacity-40 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
+            <span>CSV</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#7A6252]">
-            <span>ចំណូលសរុប</span>
-            <DollarSign className="h-4 w-4 text-[#C87D44]" />
+      {/* Profit & Loss KPI Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1. Total Revenue */}
+        <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
+            <span>ចំណូលលក់សរុប</span>
+            <TrendingUp className="h-4 w-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#A45D28]">
+          <div className="mt-1.5 text-2xl font-extrabold text-emerald-700">
             {formatRiel(stats.totalRevenue)}
           </div>
-          <div className="text-xs font-medium text-[#7A6252]">
-            ≈ {formatUsd(stats.totalRevenue, settings.exchangeRate)}
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[#7A6252]">
+            <span>{filteredOrders.length} វិក្កយបត្រ • {stats.totalCups} កែវ</span>
+            <span>{formatUsd(stats.totalRevenue, settings.exchangeRate)}</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#7A6252]">
-            <span>ចំនួនវិក្កយបត្រ</span>
-            <ShoppingBag className="h-4 w-4 text-[#C87D44]" />
+        {/* 2. Total Expenses */}
+        <div className="rounded-2xl border border-red-200 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-red-600">
+            <span>ចំណាយទិញចូល</span>
+            <TrendingDown className="h-4 w-4" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#2C1A12]">
-            {filteredOrders.length} វិក្កយបត្រ
+          <div className="mt-1.5 text-2xl font-extrabold text-red-600">
+            -{formatRiel(stats.totalExpenses)}
           </div>
-          <div className="text-xs text-[#7A6252]">ការកុម្ម៉ង់ជោគជ័យ</div>
+          <div className="mt-1 flex items-center justify-between text-[11px] text-[#7A6252]">
+            <span>{filteredExpenses.length} មុខចំណាយ</span>
+            <span>{formatUsd(stats.totalExpenses, settings.exchangeRate)}</span>
+          </div>
         </div>
 
+        {/* 3. Net Profit */}
+        <div className="rounded-2xl border border-[#C87D44] bg-[#FDF7F0] p-4 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-bold text-[#A45D28]">
+            <span>ចំណេញសុទ្ធ (Net Profit)</span>
+            <Wallet className="h-4 w-4" />
+          </div>
+          <div
+            className={`mt-1.5 text-2xl font-extrabold ${
+              stats.netProfit >= 0 ? 'text-[#2C1A12]' : 'text-red-600'
+            }`}
+          >
+            {formatRiel(stats.netProfit)}
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[11px] font-semibold text-[#7A6252]">
+            <span>សាច់ប្រាក់ក្នុងដៃ: {formatRiel(stats.cashInHand)}</span>
+            <span>{formatUsd(stats.netProfit, settings.exchangeRate)}</span>
+          </div>
+        </div>
+
+        {/* 4. Payment Split */}
         <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#7A6252]">
-            <span>ចំនួនកែវលក់បាន</span>
+          <div className="flex items-center justify-between text-xs font-bold text-[#7A6252]">
+            <span>ប្រភេទទូទាត់ (ចំណូល)</span>
             <Coffee className="h-4 w-4 text-[#C87D44]" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#2C1A12]">
-            {stats.totalCups} កែវ
-          </div>
-          <div className="text-xs text-[#7A6252]">ភេសជ្ជៈគ្រប់ប្រភេទ</div>
-        </div>
-
-        <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#7A6252]">
-            <span>ប្រភេទទូទាត់</span>
-            <QrCode className="h-4 w-4 text-[#C87D44]" />
-          </div>
-          <div className="mt-2 space-y-1 text-xs">
+          <div className="mt-2 space-y-1.5 text-xs">
             <div className="flex items-center justify-between font-bold text-[#2C1A12]">
               <span className="flex items-center gap-1">
                 <Banknote className="h-3.5 w-3.5 text-emerald-600" /> សាច់ប្រាក់:
               </span>
-              <span>{formatRiel(stats.cashTotal)}</span>
+              <span>{formatRiel(stats.cashSales)}</span>
             </div>
             <div className="flex items-center justify-between font-bold text-[#2C1A12]">
               <span className="flex items-center gap-1">
                 <QrCode className="h-3.5 w-3.5 text-red-600" /> KHQR:
               </span>
-              <span>{formatRiel(stats.khqrTotal)}</span>
+              <span>{formatRiel(stats.khqrSales)}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-3">
         {/* Top Selling Drinks */}
         <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs">
           <h3 className="mb-3 text-sm font-bold text-[#2C1A12]">ភេសជ្ជៈលក់ដាច់បំផុត</h3>
           {stats.topItems.length === 0 ? (
             <p className="py-8 text-center text-xs text-[#9A8473]">មិនទាន់មានទិន្នន័យលក់</p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {stats.topItems.map((item, idx) => (
                 <div
                   key={item.id}
@@ -222,7 +334,7 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
 
         {/* Orders Table */}
         <div className="rounded-2xl border border-[#E8DCD0] bg-white p-4 shadow-xs lg:col-span-2">
-          <h3 className="mb-3 text-sm font-bold text-[#2C1A12]">ប្រវត្តិវិក្កយបត្រ</h3>
+          <h3 className="mb-3 text-sm font-bold text-[#2C1A12]">ប្រវត្តិវិក្កយបត្រលក់</h3>
           {filteredOrders.length === 0 ? (
             <p className="py-12 text-center text-xs text-[#9A8473]">
               មិនទាន់មានវិក្កយបត្រក្នុងចន្លោះពេលនេះទេ
@@ -245,9 +357,7 @@ export default function ReportsView({ orders, settings, onViewReceipt, onDeleteO
                     <tr key={o.id} className="hover:bg-[#FAF6F1]">
                       <td className="py-2.5 font-bold text-[#2C1A12]">{o.orderNumber}</td>
                       <td className="py-2.5 text-[#7A6252]">{formatDateTime(o.createdAt)}</td>
-                      <td className="py-2.5">
-                        {o.items.reduce((s, i) => s + i.qty, 0)} កែវ
-                      </td>
+                      <td className="py-2.5">{o.items.reduce((s, i) => s + i.qty, 0)} កែវ</td>
                       <td className="py-2.5">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

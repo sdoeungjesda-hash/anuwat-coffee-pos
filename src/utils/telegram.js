@@ -81,3 +81,58 @@ export async function sendTelegramOrderNotification(order, settings) {
 
   return sendTelegramMessage(token, chatId, lines);
 }
+
+export async function sendTelegramExpenseNotification(expense, settings) {
+  const token = settings?.telegramBotToken;
+  const chatId = settings?.telegramChatId;
+  if (!token || !chatId) return { ok: false, skipped: true };
+
+  const payText = expense.paymentMethod === 'khqr' ? 'KHQR / ធនាគារ' : 'សាច់ប្រាក់';
+  const lines = [
+    `💸 <b>${settings.shopNameKh} — កត់ត្រាចំណាយទិញចូល</b>`,
+    `📂 ប្រភេទ: ${expense.category}`,
+    `📝 មុខទំនិញ: <b>${expense.title}</b>`,
+    `💰 ទឹកប្រាក់: <b>-${formatRiel(expense.amountRiel)}</b> (${formatUsd(
+      expense.amountRiel,
+      settings.exchangeRate
+    )})`,
+    `💳 បង់តាម: ${payText}`,
+    expense.note ? `🗒 ចំណាំ: <i>${expense.note}</i>` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return sendTelegramMessage(token, chatId, lines);
+}
+
+export async function sendTelegramDailySummary(summary, settings) {
+  const token = settings?.telegramBotToken;
+  const chatId = settings?.telegramChatId;
+  if (!token || !chatId) return { ok: false, skipped: true };
+
+  const netProfit = summary.totalRevenue - summary.totalExpenses;
+  const cashInHand = summary.cashSales - summary.cashExpenses;
+  const lines = [
+    `📊 <b>${settings.shopNameKh} — សង្ខេបបញ្ជី (${summary.periodLabel})</b>`,
+    `──────────────────`,
+    `🟢 <b>ចំណូលលក់សរុប:</b> ${formatRiel(summary.totalRevenue)} (${formatUsd(
+      summary.totalRevenue,
+      settings.exchangeRate
+    )})`,
+    `   • វិក្កយបត្រ: ${summary.orderCount} | កែវសរុប: ${summary.totalCups} កែវ`,
+    `   • សាច់ប្រាក់: ${formatRiel(summary.cashSales)} | KHQR: ${formatRiel(summary.khqrSales)}`,
+    `🔴 <b>ចំណាយទិញចូលសរុប:</b> -${formatRiel(summary.totalExpenses)} (${formatUsd(
+      summary.totalExpenses,
+      settings.exchangeRate
+    )})`,
+    `   • បង់សាច់ប្រាក់: ${formatRiel(summary.cashExpenses)} | KHQR: ${formatRiel(summary.khqrExpenses)}`,
+    `──────────────────`,
+    `🔵 <b>ចំណេញសុទ្ធ (Net Profit): ${formatRiel(netProfit)}</b> (${formatUsd(
+      netProfit,
+      settings.exchangeRate
+    )})`,
+    `💵 សាច់ប្រាក់សុទ្ធក្នុងដៃ: <b>${formatRiel(cashInHand)}</b>`,
+  ].join('\n');
+
+  return sendTelegramMessage(token, chatId, lines);
+}

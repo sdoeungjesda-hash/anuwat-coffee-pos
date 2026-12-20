@@ -1,10 +1,11 @@
 import React from 'react';
 import {
   Store,
-  ChefHat,
+  Wallet,
   ShoppingBag,
-  PackageCheck,
-  UserCircle2,
+  BarChart3,
+  LayoutGrid,
+  ChefHat,
   ChevronRight,
 } from 'lucide-react';
 import { useT } from '../utils/i18n';
@@ -16,7 +17,6 @@ export default function MobileDock({
   currentStaff,
   cartCount = 0,
   cartTotal = 0,
-  pendingBaristaCount = 0,
   lowStockCount = 0,
   onOpenCart,
   onOpenProfile,
@@ -25,6 +25,7 @@ export default function MobileDock({
   const t = useT(lang);
   const role = currentStaff?.role || 'manager';
   const canSell = role === 'cashier' || role === 'manager';
+  const isMoreActive = ['barista', 'shift', 'admin', 'settings'].includes(activeTab);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
@@ -52,7 +53,7 @@ export default function MobileDock({
         </div>
       )}
 
-      {/* Native-style Bottom Dock */}
+      {/* Clean 5-Button Solo-Owner Bottom Dock (Zero duplicate icons) */}
       <nav
         aria-label="Mobile Navigation Dock"
         className="pb-safe border-t border-[#E5D8C9] bg-white px-2 pt-1.5 shadow-[0_-4px_20px_rgba(44,26,18,0.07)]"
@@ -71,23 +72,16 @@ export default function MobileDock({
               <span className="truncate">{t.posShort}</span>
             </button>
 
-            {/* 2. Barista KDS */}
+            {/* 2. Expenses */}
             <button
               type="button"
-              onClick={() => setActiveTab('barista')}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                activeTab === 'barista' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              onClick={() => setActiveTab('expenses')}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                activeTab === 'expenses' ? 'text-[#C87D44]' : 'text-[#6E5646]'
               }`}
             >
-              <div className="relative">
-                <ChefHat className={`h-5 w-5 ${activeTab === 'barista' ? 'stroke-[2.5]' : ''}`} />
-                {pendingBaristaCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C87D44] px-1 text-[9px] font-extrabold text-white">
-                    {pendingBaristaCount}
-                  </span>
-                )}
-              </div>
-              <span className="truncate">{t.barista}</span>
+              <Wallet className={`h-5 w-5 ${activeTab === 'expenses' ? 'stroke-[2.5]' : ''}`} />
+              <span className="truncate">{t.expensesShort}</span>
             </button>
 
             {/* 3. Center Cart Button */}
@@ -108,47 +102,38 @@ export default function MobileDock({
               </button>
             </div>
 
-            {/* 4. Shift & Stock */}
+            {/* 4. Reports (Profit & Loss) */}
             <button
               type="button"
-              onClick={() => setActiveTab('shift')}
+              onClick={() => setActiveTab('reports')}
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                activeTab === 'reports' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+              }`}
+            >
+              <BarChart3 className={`h-5 w-5 ${activeTab === 'reports' ? 'stroke-[2.5]' : ''}`} />
+              <span className="truncate">{t.reportsShort}</span>
+            </button>
+
+            {/* 5. More / Profile Drawer */}
+            <button
+              type="button"
+              onClick={onOpenProfile}
               className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                activeTab === 'shift' ? 'text-[#C87D44]' : 'text-[#6E5646]'
+                isMoreActive ? 'text-[#C87D44]' : 'text-[#6E5646]'
               }`}
             >
               <div className="relative">
-                <PackageCheck
-                  className={`h-5 w-5 ${activeTab === 'shift' ? 'stroke-[2.5]' : ''}`}
-                />
+                <LayoutGrid className={`h-5 w-5 ${isMoreActive ? 'stroke-[2.5]' : ''}`} />
                 {lowStockCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-extrabold text-white">
+                  <span className="absolute -right-2 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-red-600 text-[9px] font-extrabold text-white">
                     {lowStockCount}
                   </span>
                 )}
               </div>
-              <span className="truncate">{t.shiftShort}</span>
-            </button>
-
-            {/* 5. Profile / More Drawer */}
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                ['reports', 'admin', 'settings'].includes(activeTab)
-                  ? 'text-[#C87D44]'
-                  : 'text-[#6E5646]'
-              }`}
-            >
-              <UserCircle2
-                className={`h-5 w-5 ${
-                  ['reports', 'admin', 'settings'].includes(activeTab) ? 'stroke-[2.5]' : ''
-                }`}
-              />
               <span className="truncate">{t.profileShort}</span>
             </button>
           </div>
         ) : (
-          /* Barista-only simplified 2-item dock */
           <div className="mx-auto grid max-w-xs grid-cols-2 items-center gap-2">
             <button
               type="button"
@@ -165,7 +150,7 @@ export default function MobileDock({
               onClick={onOpenProfile}
               className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold text-[#6E5646] cursor-pointer"
             >
-              <UserCircle2 className="h-5 w-5" />
+              <LayoutGrid className="h-5 w-5" />
               <span>{t.profileShort}</span>
             </button>
           </div>
